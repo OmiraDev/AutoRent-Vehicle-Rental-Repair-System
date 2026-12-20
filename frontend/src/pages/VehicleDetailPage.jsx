@@ -1,7 +1,11 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import VehicleFormModal from "../components/VehicleFormModal";
-import { deleteVehicle, getVehicleById, updateVehicle } from "../services/vehicleService";
+import {
+  deleteVehicle,
+  getVehicleById,
+  updateVehicle,
+} from "../services/vehicleService";
 
 export default function VehicleDetailPage() {
   const { id } = useParams();
@@ -11,12 +15,7 @@ export default function VehicleDetailPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [editOpen, setEditOpen] = useState(false);
-  const [submitting, setSubmitting] = useState(false); catch (err) {
-      setError(err.message || "Failed to load vehicle details.");
-    } finally {
-      setLoading(false);
-    }
-  }
+  const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -32,7 +31,9 @@ export default function VehicleDetailPage() {
         if (active) setLoading(false);
       }
     })();
-    return () => { active = false; };
+    return () => {
+      active = false;
+    };
   }, [id]);
 
   async function handleUpdate(payload) {
@@ -58,71 +59,100 @@ export default function VehicleDetailPage() {
   }
 
   if (loading) {
-    return <div style={{ maxWidth: "820px", margin: "0 auto", padding: "24px" }}>Loading vehicle...</div>;
+    return <div style={{ padding: "24px" }}>Loading vehicle...</div>;
   }
 
-  if (error || !vehicle) {
+  if (error && !vehicle) {
     return (
-      <div style={{ maxWidth: "820px", margin: "0 auto", padding: "24px" }}>
-        <p style={{ color: "#991b1b" }}>{error || "Vehicle not found."}</p>
+      <div style={{ padding: "24px" }}>
+        <p style={{ color: "#991b1b" }}>{error}</p>
+        <Link to="/vehicles">Back to Fleet</Link>
+      </div>
+    );
+  }
+
+  if (!vehicle) {
+    return (
+      <div style={{ padding: "24px" }}>
+        <p>Vehicle not found.</p>
         <Link to="/vehicles">Back to Fleet</Link>
       </div>
     );
   }
 
   return (
-    <div style={{ maxWidth: "820px", margin: "0 auto", padding: "24px" }}>
+    <div style={{ maxWidth: "900px", margin: "0 auto", padding: "24px" }}>
       <div style={{ marginBottom: "16px" }}>
         <Link to="/vehicles">← Back to Vehicle Fleet</Link>
       </div>
 
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: "12px", flexWrap: "wrap" }}>
+      <div
+        style={{
+          display: "flex",
+          justifyContent: "space-between",
+          alignItems: "center",
+          gap: "12px",
+          flexWrap: "wrap",
+        }}
+      >
         <div>
-          <h1 style={{ margin: 0 }}>{vehicle.brand} {vehicle.model} ({vehicle.year})</h1>
-          <p style={{ margin: "4px 0 0", color: "#6b7280" }}>Registration: {vehicle.registrationNumber}</p>
+          <h1 style={{ margin: 0 }}>
+            {vehicle.brand} {vehicle.model} ({vehicle.year})
+          </h1>
+          <p style={{ margin: "4px 0 0", color: "#6b7280" }}>
+            Reg: {vehicle.registrationNumber} · Status: {vehicle.status}
+          </p>
         </div>
-        <div style={{ display: "flex", gap: "10px" }}>
-          <button type="button" onClick={() => setEditOpen(true)} style={{ padding: "8px 14px" }}>
+
+        <div style={{ display: "flex", gap: "8px" }}>
+          <button type="button" onClick={() => setEditOpen(true)}>
             Edit
           </button>
-          <button type="button" onClick={handleDelete} style={{ padding: "8px 14px" }}>
+          <button type="button" onClick={handleDelete} disabled={submitting}>
             Delete
           </button>
         </div>
       </div>
 
-      {vehicle.imageUrl && (
-        <img
-          src={vehicle.imageUrl}
-          alt={`${vehicle.brand} ${vehicle.model}`}
-          style={{ width: "100%", maxHeight: "340px", objectFit: "cover", borderRadius: "10px", marginTop: "16px" }}
-        />
+      {error && (
+        <div
+          style={{
+            background: "#fee2e2",
+            color: "#991b1b",
+            padding: "12px",
+            borderRadius: "8px",
+            marginTop: "16px",
+          }}
+        >
+          {error}
+        </div>
       )}
 
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: "12px", marginTop: "20px" }}>
-        <div style={{ border: "1px solid #e5e7eb", borderRadius: "8px", padding: "12px" }}>
-          <div style={{ fontSize: "12px", color: "#6b7280" }}>Type</div>
-          <strong>{vehicle.type}</strong>
+      <div
+        style={{
+          marginTop: "20px",
+          display: "grid",
+          gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))",
+          gap: "12px",
+        }}
+      >
+        <div>
+          <strong>Type:</strong> {vehicle.type}
         </div>
-        <div style={{ border: "1px solid #e5e7eb", borderRadius: "8px", padding: "12px" }}>
-          <div style={{ fontSize: "12px", color: "#6b7280" }}>Transmission</div>
-          <strong>{vehicle.transmission}</strong>
+        <div>
+          <strong>Transmission:</strong> {vehicle.transmission}
         </div>
-        <div style={{ border: "1px solid #e5e7eb", borderRadius: "8px", padding: "12px" }}>
-          <div style={{ fontSize: "12px", color: "#6b7280" }}>Daily Rate</div>
-          <strong>LKR {Number(vehicle.dailyRate).toLocaleString()}</strong>
+        <div>
+          <strong>Daily Rate:</strong> LKR{" "}
+          {Number(vehicle.dailyRate).toLocaleString()}
         </div>
-        <div style={{ border: "1px solid #e5e7eb", borderRadius: "8px", padding: "12px" }}>
-          <div style={{ fontSize: "12px", color: "#6b7280" }}>Mileage</div>
-          <strong>{Number(vehicle.mileage).toLocaleString()} km</strong>
-        </div>
-        <div style={{ border: "1px solid #e5e7eb", borderRadius: "8px", padding: "12px" }}>
-          <div style={{ fontSize: "12px", color: "#6b7280" }}>Status</div>
-          <strong>{vehicle.status}</strong>
+        <div>
+          <strong>Mileage:</strong> {Number(vehicle.mileage).toLocaleString()} km
         </div>
       </div>
 
       <VehicleFormModal
+        key={editOpen ? vehicle._id || "edit" : "closed"}
         isOpen={editOpen}
         initialData={vehicle}
         onClose={() => setEditOpen(false)}
