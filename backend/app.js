@@ -3,10 +3,15 @@ const cors = require("cors");
 
 const app = express();
 
+const vehicleRoutes = require("./routes/VehicleRoutes");
+
 app.use(cors({
     origin: "http://localhost:5173"
 }));
+
 app.use(express.json());
+
+app.use("/api/vehicles", vehicleRoutes);
 
 app.get("/", (req, res) => {
     res.send("AutoRent API is running");
