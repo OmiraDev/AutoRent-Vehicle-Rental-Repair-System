@@ -11,15 +11,7 @@ export default function VehicleDetailPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [editOpen, setEditOpen] = useState(false);
-  const [submitting, setSubmitting] = useState(false);
-
-  async function loadVehicle() {
-    setLoading(true);
-    setError("");
-    try {
-      const res = await getVehicleById(id);
-      setVehicle(res.data || null);
-    } catch (err) {
+  const [submitting, setSubmitting] = useState(false); catch (err) {
       setError(err.message || "Failed to load vehicle details.");
     } finally {
       setLoading(false);
