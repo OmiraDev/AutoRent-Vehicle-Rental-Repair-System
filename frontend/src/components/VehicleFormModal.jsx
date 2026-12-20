@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
 const INITIAL_FORM = {
   registrationNumber: "",
@@ -16,26 +16,6 @@ const INITIAL_FORM = {
 export default function VehicleFormModal({ isOpen, initialData, onClose, onSubmit, submitting }) {
   const [form, setForm] = useState(INITIAL_FORM);
   const [error, setError] = useState("");
-
-  useEffect(() => {
-    if (initialData) {
-      setForm({
-        registrationNumber: initialData.registrationNumber || "",
-        brand: initialData.brand || "",
-        model: initialData.model || "",
-        year: initialData.year || new Date().getFullYear(),
-        type: initialData.type || "Hatchback",
-        transmission: initialData.transmission || "Automatic",
-        dailyRate: initialData.dailyRate ?? "",
-        mileage: initialData.mileage ?? "",
-        status: initialData.status || "Available",
-        imageUrl: initialData.imageUrl || "",
-      });
-    } else {
-      setForm(INITIAL_FORM);
-    }
-    setError("");
-  }, [initialData, isOpen]);
 
   if (!isOpen) return null;
 

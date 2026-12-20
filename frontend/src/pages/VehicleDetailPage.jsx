@@ -27,7 +27,20 @@ export default function VehicleDetailPage() {
   }
 
   useEffect(() => {
-    loadVehicle();
+    let active = true;
+    (async () => {
+      setLoading(true);
+      setError("");
+      try {
+        const res = await getVehicleById(id);
+        if (active) setVehicle(res.data ?? res);
+      } catch (err) {
+        if (active) setError(err.message || "Failed to load vehicle.");
+      } finally {
+        if (active) setLoading(false);
+      }
+    })();
+    return () => { active = false; };
   }, [id]);
 
   async function handleUpdate(payload) {
