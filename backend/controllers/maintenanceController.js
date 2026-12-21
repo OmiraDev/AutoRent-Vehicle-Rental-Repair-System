@@ -1,0 +1,383 @@
+const mongoose = require("mongoose");
+const Maintenance = require("../models/Maintenance");
+
+// Create Maintenance
+const createMaintenance = async (req, res) => {
+    try {
+        const {
+            vehicleId,
+            type,
+            description,
+            startDate,
+            endDate,
+            cost
+        } = req.body;
+
+        if (!vehicleId || !type || !description || !startDate || !endDate || cost === undefined) {
+            return res.status(400).json({
+                message: "All required fields must be provided"
+            });
+        }
+
+        if (!mongoose.Types.ObjectId.isValid(vehicleId)) {
+            return res.status(400).json({
+                message: "Invalid vehicle ID"
+            });
+        }
+
+        const start = new Date(startDate);
+        const end = new Date(endDate);
+
+        if (isNaN(start.getTime()) || isNaN(end.getTime())) {
+            return res.status(400).json({
+                message: "Invalid maintenance dates"
+            });
+        }
+
+        if (end <= start) {
+            return res.status(400).json({
+                message: "End date must be after start date"
+            });
+        }
+
+        if (!Number.isFinite(Number(cost)) || Number(cost) < 0) {
+            return res.status(400).json({
+                message: "Cost must be a valid non-negative number"
+            });
+        }
+
+        // Check overlapping maintenance
+        const overlapping = await Maintenance.findOne({
+            vehicleId,
+            status: { $in: ["Scheduled", "In Progress"] },
+            startDate: { $lt: end },
+            endDate: { $gt: start }
+        });
+
+        if (overlapping) {
+            return res.status(409).json({
+                message: "Vehicle already has maintenance during this period"
+            });
+        }
+
+        const maintenance = await Maintenance.create({
+            vehicleId,
+            type,
+            description,
+            startDate: start,
+            endDate: end,
+            cost: Number(cost)
+        });
+
+        return res.status(201).json({
+            message: "Maintenance created successfully",
+            maintenance
+        });
+
+    } catch (error) {
+        return res.status(500).json({
+            message: "Failed to create maintenance"
+        });
+    }
+};
+
+// Get All Maintenance
+const getAllMaintenance = async (req, res) => {
+    try {
+        const maintenance = await Maintenance.find()
+            .sort({ startDate: 1 });
+
+        return res.status(200).json(maintenance);
+
+    } catch (error) {
+        return res.status(500).json({
+            message: "Failed to retrieve maintenance records"
+        });
+    }
+};
+
+// Get Maintenance By ID
+const getMaintenanceById = async (req, res) => {
+    try {
+        const { id } = req.params;
+
+        if (!mongoose.Types.ObjectId.isValid(id)) {
+            return res.status(400).json({
+                message: "Invalid maintenance ID"
+            });
+        }
+
+        const maintenance = await Maintenance.findById(id);
+
+        if (!maintenance) {
+            return res.status(404).json({
+                message: "Maintenance record not found"
+            });
+        }
+
+        return res.status(200).json(maintenance);
+
+    } catch (error) {
+        return res.status(500).json({
+            message: "Failed to retrieve maintenance record"
+        });
+    }
+};
+
+// Update Maintenance
+const updateMaintenance = async (req, res) => {
+    try {
+        const { id } = req.params;
+
+        if (!mongoose.Types.ObjectId.isValid(id)) {
+            return res.status(400).json({
+                message: "Invalid maintenance ID"
+            });
+        }
+
+        const maintenance = await Maintenance.findById(id);
+
+        if (!maintenance) {
+            return res.status(404).json({
+                message: "Maintenance record not found"
+            });
+        }
+
+        if (["Completed", "Cancelled"].includes(maintenance.status)) {
+            return res.status(400).json({
+                message: "Completed or cancelled maintenance cannot be updated"
+            });
+        }
+
+        const allowedFields = [
+            "type",
+            "description",
+            "startDate",
+            "endDate",
+            "cost"
+        ];
+
+        const updates = {};
+
+        for (const field of allowedFields) {
+            if (req.body[field] !== undefined) {
+                updates[field] = req.body[field];
+            }
+        }
+
+        const start = new Date(updates.startDate ?? maintenance.startDate);
+        const end = new Date(updates.endDate ?? maintenance.endDate);
+
+        if (isNaN(start.getTime()) || isNaN(end.getTime()) || end <= start) {
+            return res.status(400).json({
+                message: "Invalid maintenance date range"
+            });
+        }
+
+        if (updates.cost !== undefined) {
+            if (!Number.isFinite(Number(updates.cost)) || Number(updates.cost) < 0) {
+                return res.status(400).json({
+                    message: "Cost must be a valid non-negative number"
+                });
+            }
+
+            updates.cost = Number(updates.cost);
+        }
+
+        if (updates.type !== undefined && !updates.type.trim()) {
+            return res.status(400).json({
+                message: "Maintenance type cannot be empty"
+            });
+        }
+
+        if (updates.description !== undefined && !updates.description.trim()) {
+            return res.status(400).json({
+                message: "Description cannot be empty"
+            });
+        }
+
+        const overlapping = await Maintenance.findOne({
+            _id: { $ne: id },
+            vehicleId: maintenance.vehicleId,
+            status: { $in: ["Scheduled", "In Progress"] },
+            startDate: { $lt: end },
+            endDate: { $gt: start }
+        });
+
+        if (overlapping) {
+            return res.status(409).json({
+                message: "Vehicle already has maintenance during this period"
+            });
+        }
+
+        updates.startDate = start;
+        updates.endDate = end;
+
+        Object.assign(maintenance, updates);
+
+        await maintenance.save();
+
+        return res.status(200).json({
+            message: "Maintenance updated successfully",
+            maintenance
+        });
+
+    } catch (error) {
+        return res.status(500).json({
+            message: "Failed to update maintenance"
+        });
+    }
+};
+
+// Delete Maintenance
+const deleteMaintenance = async (req, res) => {
+    try {
+        const { id } = req.params;
+
+        if (!mongoose.Types.ObjectId.isValid(id)) {
+            return res.status(400).json({
+                message: "Invalid maintenance ID"
+            });
+        }
+
+        const maintenance = await Maintenance.findById(id);
+
+        if (!maintenance) {
+            return res.status(404).json({
+                message: "Maintenance record not found"
+            });
+        }
+
+        if (maintenance.status !== "Scheduled") {
+            return res.status(400).json({
+                message: "Only scheduled maintenance can be deleted"
+            });
+        }
+
+        await Maintenance.findByIdAndDelete(id);
+
+        return res.status(200).json({
+            message: "Maintenance deleted successfully"
+        });
+
+    } catch (error) {
+        return res.status(500).json({
+            message: "Failed to delete maintenance"
+        });
+    }
+};
+
+// Start Maintenance
+const startMaintenance = async (req, res) => {
+    try {
+        const { id } = req.params;
+
+        const maintenance = await Maintenance.findById(id);
+
+        if (!maintenance) {
+            return res.status(404).json({
+                message: "Maintenance record not found"
+            });
+        }
+
+        if (maintenance.status !== "Scheduled") {
+            return res.status(400).json({
+                message: "Only scheduled maintenance can be started"
+            });
+        }
+
+        maintenance.status = "In Progress";
+        await maintenance.save();
+
+        return res.status(200).json({
+            message: "Maintenance started successfully",
+            maintenance
+        });
+
+    } catch (error) {
+        return res.status(500).json({
+            message: "Failed to start maintenance"
+        });
+    }
+};
+
+// Complete Maintenance
+const completeMaintenance = async (req, res) => {
+    try {
+        const { id } = req.params;
+
+        const maintenance = await Maintenance.findById(id);
+
+        if (!maintenance) {
+            return res.status(404).json({
+                message: "Maintenance record not found"
+            });
+        }
+
+        if (maintenance.status !== "In Progress") {
+            return res.status(400).json({
+                message: "Only ongoing maintenance can be completed"
+            });
+        }
+
+        maintenance.status = "Completed";
+        maintenance.completedAt = new Date();
+
+        await maintenance.save();
+
+        return res.status(200).json({
+            message: "Maintenance completed successfully",
+            maintenance
+        });
+
+    } catch (error) {
+        return res.status(500).json({
+            message: "Failed to complete maintenance"
+        });
+    }
+};
+
+// Cancel Maintenance
+const cancelMaintenance = async (req, res) => {
+    try {
+        const { id } = req.params;
+
+        const maintenance = await Maintenance.findById(id);
+
+        if (!maintenance) {
+            return res.status(404).json({
+                message: "Maintenance record not found"
+            });
+        }
+
+        if (!["Scheduled", "In Progress"].includes(maintenance.status)) {
+            return res.status(400).json({
+                message: "This maintenance cannot be cancelled"
+            });
+        }
+
+        maintenance.status = "Cancelled";
+        await maintenance.save();
+
+        return res.status(200).json({
+            message: "Maintenance cancelled successfully",
+            maintenance
+        });
+
+    } catch (error) {
+        return res.status(500).json({
+            message: "Failed to cancel maintenance"
+        });
+    }
+};
+
+module.exports = {
+    createMaintenance,
+    getAllMaintenance,
+    getMaintenanceById,
+    updateMaintenance,
+    deleteMaintenance,
+    startMaintenance,
+    completeMaintenance,
+    cancelMaintenance
+};

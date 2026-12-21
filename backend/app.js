@@ -1,6 +1,8 @@
 const express = require("express");
 const cors = require("cors");
 
+const maintenanceRoutes = require("./routes/maintenanceRoutes");
+
 const app = express();
 
 const vehicleRoutes = require("./routes/VehicleRoutes");
@@ -10,6 +12,9 @@ app.use(cors({
 }));
 
 app.use(express.json());
+
+// Maintenance Routes
+app.use("/api/maintenance", maintenanceRoutes);
 
 app.use("/api/vehicles", vehicleRoutes);
 app.use("/api/payments", paymentRoutes);
