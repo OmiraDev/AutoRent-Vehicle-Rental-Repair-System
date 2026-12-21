@@ -99,10 +99,41 @@ function preparePaymentConfirmation(
     };
 }
 
+function rupeesToCents(rupees) {
+    if (
+        !Number.isFinite(rupees) ||
+        rupees < 0 ||
+        !/^\d+(\.\d{1,2})?$/.test(String(rupees))
+    ) {
+        throw new Error("Invalid rupee amount");
+    }
+
+    const [whole, decimal = ""] = String(rupees).split(".");
+
+    const cents = Number(whole) * 100 +
+        Number(decimal.padEnd(2, "0"));
+
+    if (!Number.isSafeInteger(cents)) {
+        throw new Error("Amount exceeds safe limit");
+    }
+
+    return cents;
+}
+
+function centsToRupees(cents) {
+    if (!Number.isSafeInteger(cents) || cents < 0) {
+        throw new Error("Invalid cents amount");
+    }
+
+    return cents / 100;
+}
+
 module.exports = {
     calculateTotalBill,
     calculateBalance,
     getTotalPaid,
     validatePaymentAmount,
-    preparePaymentConfirmation
+    preparePaymentConfirmation,
+    rupeesToCents,
+    centsToRupees
 };
