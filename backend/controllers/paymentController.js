@@ -1,6 +1,7 @@
 const Payment = require("../models/Payment");
 const mongoose = require("mongoose");
-
+const Booking = require("../models/Booking");
+const Rental = require("../models/Rental");
 const createPayment = async (req, res) => {
     try {
         if (!req.user) {
@@ -35,22 +36,39 @@ const createPayment = async (req, res) => {
             });
         }
 
-        if (!mongoose.models.Booking) {
-            return res.status(503).json({
-                message: "Booking service unavailable"
-            });
-        }
+       const booking = await Booking.findById(bookingId);
 
-        const booking = await mongoose.models.Booking.findOne({
-            _id: bookingId,
-            status: "Approved"
+if (!booking) {
+    return res.status(404).json({
+        message: "Booking not found"
+    });
+}
+
+if (!["Confirmed", "Completed"].includes(booking.status)) {
+    return res.status(400).json({
+        message: "Booking is not eligible for payment"
+    });
+}
+
+if (paymentType === "Advance" &&
+    booking.status !== "Confirmed") {
+    return res.status(400).json({
+        message: "Advance payment requires a confirmed booking"
+    });
+}
+
+if (paymentType === "Final") {
+    const rental = await Rental.findOne({
+        bookingId,
+        status: "Completed"
+    });
+
+    if (!rental) {
+        return res.status(400).json({
+            message: "Rental must be completed before final payment"
         });
-
-        if (!booking) {
-            return res.status(404).json({
-                message: "Approved booking not found"
-            });
-        }
+    }
+} 
 
         const payment = await Payment.create({
             bookingId,
@@ -273,10 +291,70 @@ const deletePayment = async (req, res) => {
     }
 };
 
+// Void a recorded payment
+const voidPayment = async (req, res) => {
+    try {
+        if (!checkStaff(req, res)) return;
+
+        const { id } = req.params;
+        const { voidReason } = req.body || {};
+
+        if (!mongoose.isObjectIdOrHexString(id)) {
+            return res.status(400).json({
+                message: "Invalid payment ID"
+            });
+        }
+
+        if (
+            typeof voidReason !== "string" ||
+            voidReason.trim().length < 5 ||
+            voidReason.trim().length > 500
+        ) {
+            return res.status(400).json({
+                message: "Provide a valid void reason"
+            });
+        }
+
+        const payment = await Payment.findOneAndUpdate(
+            {
+                _id: id,
+                status: "Recorded"
+            },
+            {
+                $set: {
+                    status: "Voided",
+                    voidReason: voidReason.trim()
+                }
+            },
+            {
+                new: true,
+                runValidators: true
+            }
+        );
+
+        if (!payment) {
+            return res.status(409).json({
+                message: "Recorded payment not found or already voided"
+            });
+        }
+
+        return res.status(200).json({
+            message: "Payment voided successfully",
+            payment
+        });
+
+    } catch (error) {
+        return res.status(500).json({
+            message: "Failed to void payment"
+        });
+    }
+};
+
 module.exports = {
     createPayment,
     getPayments,
     getPaymentById,
     updatePayment,
-    deletePayment
+    deletePayment,
+    voidPayment
 };

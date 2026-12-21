@@ -46,8 +46,63 @@ async function getTotalPaid(bookingId) {
     );
 }
 
+function validatePaymentAmount(totalBill, totalPaid, amount) {
+
+    if (!Number.isSafeInteger(amount) || amount <= 0) {
+        throw new Error("Invalid payment amount");
+    }
+
+    const remainingBalance = calculateBalance(
+        totalBill,
+        totalPaid
+    );
+
+    if (remainingBalance === 0) {
+        throw new Error("Bill already fully paid");
+    }
+
+    if (amount > remainingBalance) {
+        throw new Error("Payment exceeds remaining balance");
+    }
+
+    return {
+        totalBill,
+        totalPaid,
+        paymentAmount: amount,
+        remainingBalance: remainingBalance - amount
+    };
+}
+
+function preparePaymentConfirmation(
+    payment,
+    totalBill,
+    totalPaid
+) {
+    if (!payment) {
+        throw new Error("Payment not found");
+    }
+
+    if (payment.status !== "Pending") {
+        throw new Error("Only pending payments can be recorded");
+    }
+
+    const result = validatePaymentAmount(
+        totalBill,
+        totalPaid,
+        payment.amount
+    );
+
+    return {
+        status: "Recorded",
+        paymentDate: new Date(),
+        remainingBalance: result.remainingBalance
+    };
+}
+
 module.exports = {
     calculateTotalBill,
     calculateBalance,
-    getTotalPaid
+    getTotalPaid,
+    validatePaymentAmount,
+    preparePaymentConfirmation
 };

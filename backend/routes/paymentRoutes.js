@@ -7,9 +7,9 @@ const {
     getPayments,
     getPaymentById,
     updatePayment,
-    deletePayment
+    deletePayment,
+    voidPayment
 } = require("../controllers/paymentController");
-
 // Create payment
 router.post("/", createPayment);
 
@@ -26,3 +26,5 @@ router.patch("/:id", updatePayment);
 router.delete("/:id", deletePayment);
 
 module.exports = router;
+// Void recorded payment
+router.patch("/:id/void", voidPayment);
