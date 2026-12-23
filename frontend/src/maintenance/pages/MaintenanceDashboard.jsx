@@ -1,6 +1,9 @@
-import React from "react";
+import React, { useState } from "react";
+import AddMaintenance from "./AddMaintenance";
 
 const MaintenanceDashboard = () => {
+  const [showForm, setShowForm] = useState(false);
+
   const stats = [
     { title: "Total Repairs", value: 24, icon: "🔧" },
     { title: "Scheduled", value: 8, icon: "📅" },
@@ -35,6 +38,10 @@ const MaintenanceDashboard = () => {
     },
   ];
 
+  if (showForm) {
+    return <AddMaintenance onBack={() => setShowForm(false)} />;
+  }
+
   return (
     <div style={{ padding: "30px", background: "#f5f7fb", minHeight: "100vh" }}>
       <h1 style={{ color: "#172554" }}>
@@ -44,6 +51,22 @@ const MaintenanceDashboard = () => {
       <p style={{ color: "#64748b" }}>
         Monitor and manage all vehicle maintenance activities.
       </p>
+
+      <button
+        onClick={() => setShowForm(true)}
+        style={{
+          background: "#2563eb",
+          color: "white",
+          padding: "12px 22px",
+          border: "none",
+          borderRadius: "8px",
+          cursor: "pointer",
+          marginTop: "15px",
+          fontSize: "15px",
+        }}
+      >
+        + Add Maintenance
+      </button>
 
       <div
         style={{
@@ -102,7 +125,10 @@ const MaintenanceDashboard = () => {
 
             <tbody>
               {records.map((record) => (
-                <tr key={record.vehicle} style={{ borderBottom: "1px solid #e2e8f0" }}>
+                <tr
+                  key={record.vehicle}
+                  style={{ borderBottom: "1px solid #e2e8f0" }}
+                >
                   <td style={{ padding: "15px" }}>{record.vehicle}</td>
                   <td>{record.type}</td>
                   <td>{record.start}</td>
