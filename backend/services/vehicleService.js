@@ -28,7 +28,7 @@ async function createVehicle(data)  {
   return vehicle;
 }
 
-async function listVehiles(query = {})  {
+async function listVehicles(query = {})  {
   const filter = {};
   if (query.registrationNumber) {
     filter.registrationNumber = String(query.registrationNumber).trim().toUpperCase();
