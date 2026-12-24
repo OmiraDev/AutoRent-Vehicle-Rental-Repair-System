@@ -1,0 +1,86 @@
+import { useEffect, useState } from "react";
+import DashboardLayout from "../components/DashboardLayout";
+import StatusBadge from "../components/StatusBadge";
+import { listVehicles, deleteVehicle } from "../services/vehicleService";
+
+export default function VehiclesPage({ onNavigate }) {
+  const [vehicles, setVehicles] = useState([]);
+  const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  async function loadVehicles() {
+    setLoading(true);
+    setError("");
+    try {
+      const rows = await listVehicles({ search, status: statusFilter });
+      setVehicles(Array.isArray(rows) ? rows : []);
+    } catch (err) {
+      setError(err.message || "Failed to load vehicles");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => { loadVehicles(); }, [statusFilter]);
+
+  async function handleDelete(id) {
+    try {
+      await deleteVehicle(id);
+      setVehicles((prev) => prev.filter((v) => v._id !== id));
+    } catch (err) {
+      setError(err.message || "Failed to delete vehicle");
+    }
+  }
+
+  return (
+    <DashboardLayout title="Vehicles" subtitle="Fleet inventory & availability" activeKey="vehicles" onNavigate={onNavigate}>
+      <div className="bg-white border border-slate-200 rounded-lg p-4 mb-4 flex flex-wrap gap-3 items-center justify-between">
+        <div className="flex flex-wrap gap-2">
+          <input type="search" value={search} onChange={(e) => setSearch(e.target.value)} onKeyDown={(e) => e.key === "Enter" && loadVehicles()} placeholder="Search reg no, brand, model..." aria-label="Search vehicles" className="px-3 py-1.5 border border-slate-300 rounded text-sm" />
+          <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} aria-label="Filter by status" className="px-3 py-1.5 border border-slate-300 rounded text-sm">
+            <option value="">All statuses</option>
+            <option value="Available">Available</option>
+            <option value="Rented">Rented</option>
+            <option value="Maintenance">Maintenance</option>
+          </select>
+          <button type="button" onClick={loadVehicles} className="px-3 py-1.5 bg-slate-900 text-white rounded text-sm">Search</button>
+        </div>
+      </div>
+      {error && <div role="alert" className="mb-4 p-3 rounded bg-rose-50 text-rose-700 border border-rose-200 text-sm">{error}</div>}
+      <div className="bg-white border border-slate-200 rounded-lg overflow-x-auto">
+        <table className="w-full text-sm text-left">
+          <thead className="bg-slate-50 border-b border-slate-200 text-slate-600">
+            <tr>
+              <th className="py-2.5 px-3">Reg No</th>
+              <th className="py-2.5 px-3">Vehicle</th>
+              <th className="py-2.5 px-3">Type</th>
+              <th className="py-2.5 px-3">Rate / Day</th>
+              <th className="py-2.5 px-3">Status</th>
+              <th className="py-2.5 px-3 text-right">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {loading ? (
+              <tr><td colSpan="6" className="py-6 text-center text-slate-500">Loading vehicles...</td></tr>
+            ) : vehicles.length === 0 ? (
+              <tr><td colSpan="6" className="py-6 text-center text-slate-500">No vehicles found.</td></tr>
+            ) : vehicles.map((v) => (
+              <tr key={v._id || v.registrationNumber} className="border-b border-slate-100">
+                <td className="py-2.5 px-3 font-medium">{v.registrationNumber}</td>
+                <td className="py-2.5 px-3">{v.year} {v.brand} {v.model}</td>
+                <td className="py-2.5 px-3">{v.type}</td>
+                <td className="py-2.5 px-3">{v.dailyRate}</td>
+                <td className="py-2.5 px-3"><StatusBadge status={v.status} /></td>
+                <td className="py-2.5 px-3 text-right">
+                  <button type="button" onClick={() => handleDelete(v._id)} className="text-rose-600 hover:underline text-xs font-medium">Delete</button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </DashboardLayout>
+  );
+}
