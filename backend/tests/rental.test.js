@@ -1,15 +1,27 @@
 
 jest.mock("../models/Rental", () => ({
     find: jest.fn(),
+    findOne: jest.fn(),
     create: jest.fn(),
     findById: jest.fn(),
     findByIdAndUpdate: jest.fn(),
     findByIdAndDelete: jest.fn()
 }));
 
+jest.mock("../models/Booking", () => ({
+    findById: jest.fn()
+}));
+
+jest.mock("../models/Vehicle", () => ({
+    findById: jest.fn()
+}));
+
 const request = require("supertest");
 const app = require("../app");
+
 const Rental = require("../models/Rental");
+const Booking = require("../models/Booking");
+const Vehicle = require("../models/Vehicle");
 
 describe("Rental API Tests", () => {
 
@@ -36,31 +48,154 @@ describe("Rental API Tests", () => {
         expect(response.body.count).toBe(2);
     });
 
-    // Test 2: Create a rental
+    // Test 2: Create a rental successfully
     test("Should create a new rental", async () => {
+        const mockBooking = {
+            _id: "booking1",
+            status: "Confirmed",
+            vehicleId: "vehicle1",
+            startDate: new Date("2026-12-24"),
+            endDate: new Date("2026-12-27")
+        };
+
+        const mockVehicle = {
+            _id: "vehicle1",
+            status: "Available"
+        };
+
         const mockRental = {
             _id: "rental1",
             bookingId: "booking1",
             status: "Draft"
         };
 
+        Booking.findById.mockResolvedValue(mockBooking);
+        Rental.findOne.mockResolvedValue(null);
+        Vehicle.findById.mockResolvedValue(mockVehicle);
         Rental.create.mockResolvedValue(mockRental);
 
         const response = await request(app)
             .post("/api/rentals")
             .send({
                 bookingId: "booking1",
-                pickupDate: "2026-12-24",
-                expectedReturnDate: "2026-12-27",
                 pickupMileage: 1000
             });
 
         expect(response.statusCode).toBe(201);
         expect(response.body.success).toBe(true);
         expect(response.body.data.status).toBe("Draft");
+        expect(Booking.findById).toHaveBeenCalledWith("booking1");
+        expect(Vehicle.findById).toHaveBeenCalledWith("vehicle1");
     });
 
-    // Test 3: Get rental by ID
+    // Test 3: Return 404 when booking is not found
+    test("Should return 404 when booking is not found", async () => {
+        Booking.findById.mockResolvedValue(null);
+
+        const response = await request(app)
+            .post("/api/rentals")
+            .send({
+                bookingId: "unknown",
+                pickupMileage: 1000
+            });
+
+        expect(response.statusCode).toBe(404);
+        expect(response.body.message).toBe("Booking not found");
+    });
+
+    // Test 4: Reject rental for non-confirmed booking
+    test("Should reject rental when booking is not confirmed", async () => {
+        Booking.findById.mockResolvedValue({
+            _id: "booking1",
+            status: "Pending"
+        });
+
+        const response = await request(app)
+            .post("/api/rentals")
+            .send({
+                bookingId: "booking1",
+                pickupMileage: 1000
+            });
+
+        expect(response.statusCode).toBe(400);
+        expect(response.body.message).toBe(
+            "Only confirmed bookings can be converted into rentals"
+        );
+    });
+
+    // Test 5: Reject duplicate rental
+    test("Should reject when rental already exists for booking", async () => {
+        Booking.findById.mockResolvedValue({
+            _id: "booking1",
+            status: "Confirmed"
+        });
+
+        Rental.findOne.mockResolvedValue({
+            _id: "existingRental"
+        });
+
+        const response = await request(app)
+            .post("/api/rentals")
+            .send({
+                bookingId: "booking1",
+                pickupMileage: 1000
+            });
+
+        expect(response.statusCode).toBe(400);
+        expect(response.body.message).toBe(
+            "A rental already exists for this booking"
+        );
+    });
+
+    // Test 6: Return 404 when vehicle is not found
+    test("Should return 404 when vehicle is not found", async () => {
+        Booking.findById.mockResolvedValue({
+            _id: "booking1",
+            status: "Confirmed",
+            vehicleId: "vehicle1"
+        });
+
+        Rental.findOne.mockResolvedValue(null);
+        Vehicle.findById.mockResolvedValue(null);
+
+        const response = await request(app)
+            .post("/api/rentals")
+            .send({
+                bookingId: "booking1",
+                pickupMileage: 1000
+            });
+
+        expect(response.statusCode).toBe(404);
+        expect(response.body.message).toBe("Vehicle not found");
+    });
+
+    // Test 7: Reject rental when vehicle is unavailable
+    test("Should reject rental when vehicle is not available", async () => {
+        Booking.findById.mockResolvedValue({
+            _id: "booking1",
+            status: "Confirmed",
+            vehicleId: "vehicle1"
+        });
+
+        Rental.findOne.mockResolvedValue(null);
+
+        Vehicle.findById.mockResolvedValue({
+            _id: "vehicle1",
+            status: "Maintenance"
+        });
+
+        const response = await request(app)
+            .post("/api/rentals")
+            .send({
+                bookingId: "booking1",
+                pickupMileage: 1000
+            });
+
+        expect(response.statusCode).toBe(400);
+        expect(response.body.message).toBe("Vehicle is not available");
+    });
+
+    // Test 8: Get rental by ID
     test("Should return a rental by ID", async () => {
         const mockRental = {
             _id: "rental1",
@@ -78,7 +213,7 @@ describe("Rental API Tests", () => {
         expect(response.body.data._id).toBe("rental1");
     });
 
-    // Test 4: Update a rental
+    // Test 9: Update a rental
     test("Should update a rental", async () => {
         const mockRental = {
             _id: "rental1",
@@ -98,7 +233,7 @@ describe("Rental API Tests", () => {
         expect(response.body.data.status).toBe("Completed");
     });
 
-    // Test 5: Delete a rental
+    // Test 10: Delete a rental
     test("Should delete a rental", async () => {
         const mockRental = {
             _id: "rental1"
@@ -113,7 +248,7 @@ describe("Rental API Tests", () => {
         expect(response.body.success).toBe(true);
     });
 
-    // Test 6: Return 404 when rental is not found
+    // Test 11: Return 404 when rental is not found
     test("Should return 404 when rental is not found", async () => {
         Rental.findById.mockReturnValue({
             populate: jest.fn().mockResolvedValue(null)
