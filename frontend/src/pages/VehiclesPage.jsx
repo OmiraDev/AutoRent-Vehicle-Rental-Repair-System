@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import DashboardLayout from "../components/DashboardLayout";
 import StatusBadge from "../components/StatusBadge";
-import { listVehicles, deleteVehicle } from "../services/vehicleService";
+import VehicleFormModal from "../components/VehicleFormModal";
+import { listVehicles, createVehicle, updateVehicle, deleteVehicle } from "../services/vehicleService";
 
 export default function VehiclesPage({ onNavigate }) {
   const [vehicles, setVehicles] = useState([]);
@@ -9,6 +10,9 @@ export default function VehiclesPage({ onNavigate }) {
   const [statusFilter, setStatusFilter] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [modalOpen, setModalOpen] = useState(false);
+  const [editingVehicle, setEditingVehicle] = useState(null);
+  const [submitting, setSubmitting] = useState(false);
 
   async function loadVehicles() {
     setLoading(true);
@@ -25,6 +29,42 @@ export default function VehiclesPage({ onNavigate }) {
 
   useEffect(() => { loadVehicles(); }, [statusFilter]);
 
+  function openAdd() {
+    setEditingVehicle(null);
+    setModalOpen(true);
+  }
+
+  function openEdit(vehicle) {
+    setEditingVehicle(vehicle);
+    setModalOpen(true);
+  }
+
+  function closeModal() {
+    if (submitting) return;
+    setModalOpen(false);
+    setEditingVehicle(null);
+  }
+
+  async function handleFormSubmit(payload) {
+    setSubmitting(true);
+    setError("");
+    try {
+      if (editingVehicle?._id) {
+        const updated = await updateVehicle(editingVehicle._id, payload);
+        setVehicles((prev) => prev.map((v) => (v._id === editingVehicle._id ? updated : v)));
+      } else {
+        const created = await createVehicle(payload);
+        setVehicles((prev) => [created, ...prev]);
+      }
+      setModalOpen(false);
+      setEditingVehicle(null);
+    } catch (err) {
+      setError(err.message || "Failed to save vehicle");
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
   async function handleDelete(id) {
     try {
       await deleteVehicle(id);
@@ -35,7 +75,13 @@ export default function VehiclesPage({ onNavigate }) {
   }
 
   return (
-    <DashboardLayout title="Vehicles" subtitle="Fleet inventory & availability" activeKey="vehicles" onNavigate={onNavigate}>
+    <DashboardLayout
+      title="Vehicles"
+      subtitle="Fleet inventory & availability"
+      activeKey="vehicles"
+      onNavigate={onNavigate}
+      actions={<button type="button" onClick={openAdd} className="px-3.5 py-1.5 bg-slate-900 text-white rounded text-sm font-medium">Add Vehicle</button>}
+    >
       <div className="bg-white border border-slate-200 rounded-lg p-4 mb-4 flex flex-wrap gap-3 items-center justify-between">
         <div className="flex flex-wrap gap-2">
           <input type="search" value={search} onChange={(e) => setSearch(e.target.value)} onKeyDown={(e) => e.key === "Enter" && loadVehicles()} placeholder="Search reg no, brand, model..." aria-label="Search vehicles" className="px-3 py-1.5 border border-slate-300 rounded text-sm" />
@@ -73,7 +119,8 @@ export default function VehiclesPage({ onNavigate }) {
                 <td className="py-2.5 px-3">{v.type}</td>
                 <td className="py-2.5 px-3">{v.dailyRate}</td>
                 <td className="py-2.5 px-3"><StatusBadge status={v.status} /></td>
-                <td className="py-2.5 px-3 text-right">
+                <td className="py-2.5 px-3 text-right space-x-3">
+                  <button type="button" onClick={() => openEdit(v)} className="text-slate-800 hover:underline text-xs font-medium">Edit</button>
                   <button type="button" onClick={() => handleDelete(v._id)} className="text-rose-600 hover:underline text-xs font-medium">Delete</button>
                 </td>
               </tr>
@@ -81,6 +128,7 @@ export default function VehiclesPage({ onNavigate }) {
           </tbody>
         </table>
       </div>
+      <VehicleFormModal open={modalOpen} initialVehicle={editingVehicle} onClose={closeModal} onSubmit={handleFormSubmit} submitting={submitting} />
     </DashboardLayout>
   );
 }
