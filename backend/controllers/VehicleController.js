@@ -57,7 +57,7 @@ async function update(req, res) {
 async function remove(req, res) {
   try {
     await vehicleService.deleteVehicle(req.params.id);
-    return res.status(204).send();
+    return res.status(200).json({ success: true, message: "Vehicle deleted successfully" });
   } catch (err) {
     return handleError(res, err);
   }

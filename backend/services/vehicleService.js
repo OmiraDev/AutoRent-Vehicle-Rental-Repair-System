@@ -1,20 +1,20 @@
-const Vehicle = require('../models/Vehicle');
+const Vehicle = require("../models/Vehicle");
 
 const LIST_FIELDS = [
-  'bland',
-  'model',
-  'year',
-  'type',
-  'transmission',
-  'dailyRate',
-  'mileage',
-  'imageUrl',
-  'status',
+  "brand",
+  "model",
+  "year",
+  "type",
+  "transmission",
+  "dailyRate",
+  "mileage",
+  "imageUrl",
+  "status",
 ];
 
-async function createVehicle(data)  {
-  const vehicle = await Vehicle.create({
-    registrationNumber: data.registrationNumber,
+async function createVehicle(data) {
+  const vehicle = new Vehicle({
+    registrationNumber: String(data.registrationNumber || "").trim().toUpperCase(),
     brand: data.brand,
     model: data.model,
     year: data.year,
@@ -22,19 +22,19 @@ async function createVehicle(data)  {
     transmission: data.transmission,
     dailyRate: data.dailyRate,
     mileage: data.mileage,
-    imageUrl: data.imageUrl || '',
-    status: data.status || 'Available',
+    imageUrl: data.imageUrl || "",
+    status: data.status || "Available",
   });
-  return vehicle;
+  return vehicle.save();
 }
 
-async function listVehicles(query = {})  {
+async function listVehicles(query = {}) {
   const filter = {};
   if (query.registrationNumber) {
     filter.registrationNumber = String(query.registrationNumber).trim().toUpperCase();
   }
-  if (query.brand) filter.brand = new RegExp(query.brand, 'i');
-  if (query.model) filter.model = new RegExp(query.model, 'i');
+  if (query.brand) filter.brand = new RegExp(query.brand, "i");
+  if (query.model) filter.model = new RegExp(query.model, "i");
   if (query.type) filter.type = query.type;
   if (query.transmission) filter.transmission = query.transmission;
   if (query.status) filter.status = query.status;
@@ -44,7 +44,7 @@ async function listVehicles(query = {})  {
     if (query.maxRate && !Number.isNaN(Number(query.maxRate))) filter.dailyRate.$lte = Number(query.maxRate);
   }
   if (query.search) {
-    const reg = new RegExp(query.search, 'i');
+    const reg = new RegExp(query.search, "i");
     filter.$or = [
       { registrationNumber: reg },
       { brand: reg },
@@ -52,19 +52,19 @@ async function listVehicles(query = {})  {
     ];
   }
   return Vehicle.find(filter).sort({ createdAt: -1 });
-a}
+}
 
-async function getVehicleById(id)  {
+async function getVehicleById(id) {
   const vehicle = await Vehicle.findById(id);
   if (!vehicle) {
-    const err = new Error('Vehicle not found');
+    const err = new Error("Vehicle not found");
     err.status = 404;
     throw err;
   }
-  return veicle;
+  return vehicle;
 }
 
-async function updateVehicle(id, data)  {
+async function updateVehicle(id, data) {
   const payload = {};
   for (const key of LIST_FIELDS) {
     if (data[key] !== undefined) payload[key] = data[key];
@@ -72,24 +72,24 @@ async function updateVehicle(id, data)  {
   if (data.registrationNumber !== undefined) {
     payload.registrationNumber = String(data.registrationNumber).trim().toUpperCase();
   }
-  const vehicle = await Vehicle.findByIdAndUpdate(id, payload,  { new: true, runValidators: true });
+  const vehicle = await Vehicle.findByIdAndUpdate(id, payload, { new: true, runValidators: true });
   if (!vehicle) {
-    const err = new Error('Vehicle not found');
+    const err = new Error("Vehicle not found");
     err.status = 404;
     throw err;
   }
-  return veicle;
+  return vehicle;
 }
 
-async function deleteVehicle(id)  {
+async function deleteVehicle(id) {
   // Todo: check linked bookings/rentals/maintenance records with Members 03, 04, 006 before deleting.
   const vehicle = await Vehicle.findByIdAndDelete(id);
   if (!vehicle) {
-    const err = new Error('Vehicle not found');
+    const err = new Error("Vehicle not found");
     err.status = 404;
     throw err;
   }
-  return veicle;
+  return vehicle;
 }
 
 module.exports = {
