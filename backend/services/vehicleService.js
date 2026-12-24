@@ -40,8 +40,8 @@ async function listVehiles(query = {})  {
   if (query.status) filter.status = query.status;
   if (query.minRate || query.maxRate) {
     filter.dailyRate = {};
-    if (query.minRate && !Nan(ParseFloat(query.minRate)) filter.dailyRate.$gte = Number(query.minRate);
-    if (query.maxRate && !Nan(ParseFloat(query.maxRate)) filter.dailyRate.$lte = Number(query.maxRate);
+    if (query.minRate && !Number.isNaN(Number(query.minRate))) filter.dailyRate.$gte = Number(query.minRate);
+    if (query.maxRate && !Number.isNaN(Number(query.maxRate))) filter.dailyRate.$lte = Number(query.maxRate);
   }
   if (query.search) {
     const reg = new RegExp(query.search, 'i');
