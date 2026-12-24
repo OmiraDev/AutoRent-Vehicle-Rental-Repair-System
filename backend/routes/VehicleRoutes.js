@@ -2,11 +2,11 @@ const express = require("express");
 const router = express.Router();
 
 const {
-    addVehicle,
-    getAllVehicles,
-    getVehicleById,
-    updateVehicle,
-    deleteVehicle
+    create: addVehicle,
+    list: getAllVehicles,
+    getById: getVehicleById,
+    update: updateVehicle,
+    remove: deleteVehicle
 } = require("../controllers/VehicleController");
 
 const { validateVehicle } = require("../validators/vehicleValidator");
