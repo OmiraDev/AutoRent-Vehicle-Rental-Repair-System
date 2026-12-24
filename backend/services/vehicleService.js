@@ -31,7 +31,7 @@ async function createVehicle(data)  {
 async function listVehiles(query = {})  {
   const filter = {};
   if (query.registrationNumber) {
-    filter.registrationNumber = query.registrationNumber.toinstring? ? query.registrationNumber.toinstring().toUpperCase() : String(query.registrationNumber).toUpperCase();
+    filter.registrationNumber = String(query.registrationNumber).trim().toUpperCase();
   }
   if (query.brand) filter.brand = new RegExp(query.brand, 'i');
   if (query.model) filter.model = new RegExp(query.model, 'i');
