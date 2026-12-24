@@ -65,7 +65,11 @@ export default function VehiclesPage({ onNavigate }) {
     }
   }
 
-  async function handleDelete(id) {
+  async function handleDelete(vehicle) {
+    const id = typeof vehicle === "string" ? vehicle : vehicle?._id;
+    if (!id) return;
+    const label = vehicle?.registrationNumber ? ` ${vehicle.registrationNumber}` : "";
+    if (!window.confirm(`Are you sure you want to delete vehicle${label}?`)) return;
     try {
       await deleteVehicle(id);
       setVehicles((prev) => prev.filter((v) => v._id !== id));
@@ -121,7 +125,7 @@ export default function VehiclesPage({ onNavigate }) {
                 <td className="py-2.5 px-3"><StatusBadge status={v.status} /></td>
                 <td className="py-2.5 px-3 text-right space-x-3">
                   <button type="button" onClick={() => openEdit(v)} className="text-slate-800 hover:underline text-xs font-medium">Edit</button>
-                  <button type="button" onClick={() => handleDelete(v._id)} className="text-rose-600 hover:underline text-xs font-medium">Delete</button>
+                  <button type="button" onClick={() => handleDelete(v)} className="text-rose-600 hover:underline text-xs font-medium">Delete</button>
                 </td>
               </tr>
             ))}
