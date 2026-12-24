@@ -22,6 +22,7 @@ router.get("/:id", getVehicleById);
 
 // Update Vehicle
 router.put("/:id", validateVehicle, updateVehicle);
+router.patch("/:id", validateVehicle, updateVehicle);
 
 // Delete Vehicle
 router.delete("/:id", deleteVehicle);
