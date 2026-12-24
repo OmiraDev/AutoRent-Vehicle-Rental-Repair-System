@@ -1,5 +1,7 @@
 
 const Rental = require("../models/Rental");
+const Booking = require("../models/Booking");
+const Vehicle = require("../models/Vehicle");
 
 // Get all rentals
 const getAllRentals = async (req, res) => {
@@ -20,10 +22,66 @@ const getAllRentals = async (req, res) => {
     }
 };
 
+
+
 // Create a new rental
 const createRental = async (req, res) => {
     try {
-        const rental = await Rental.create(req.body);
+        const { bookingId, pickupMileage } = req.body;
+
+        // Check whether booking exists
+        const booking = await Booking.findById(bookingId);
+
+        if (!booking) {
+            return res.status(404).json({
+                success: false,
+                message: "Booking not found"
+            });
+        }
+
+        // Check whether booking is confirmed
+        if (booking.status !== "Confirmed") {
+            return res.status(400).json({
+                success: false,
+                message: "Only confirmed bookings can be converted into rentals"
+            });
+        }
+
+        // Check whether rental already exists
+        const existingRental = await Rental.findOne({ bookingId });
+
+        if (existingRental) {
+            return res.status(400).json({
+                success: false,
+                message: "A rental already exists for this booking"
+            });
+        }
+
+        // Find the vehicle related to the booking
+        const vehicle = await Vehicle.findById(booking.vehicleId);
+
+        if (!vehicle) {
+            return res.status(404).json({
+                success: false,
+                message: "Vehicle not found"
+            });
+        }
+
+        // Check vehicle availability
+        if (vehicle.status !== "Available") {
+            return res.status(400).json({
+                success: false,
+                message: "Vehicle is not available"
+            });
+        }
+
+        // Create rental
+        const rental = await Rental.create({
+            bookingId,
+            pickupDate: booking.startDate,
+            expectedReturnDate: booking.endDate,
+            pickupMileage
+        });
 
         res.status(201).json({
             success: true,
@@ -38,6 +96,7 @@ const createRental = async (req, res) => {
         });
     }
 };
+
 // Get a rental by ID
 const getRentalById = async (req, res) => {
     try {
