@@ -120,3 +120,28 @@ export async function getPaymentBalance(bookingId, token) {
         token
     );
 }
+
+// Retrieve payment dashboard data from Express API
+export async function getPaymentDashboard(token) {
+  const data = await paymentRequest(
+    "/dashboard",
+    "GET",
+    token
+  );
+
+  if (
+    data.currency !== "LKR" ||
+    data.unit !== "cents"
+  ) {
+    throw new Error("Unexpected payment currency.");
+  }
+
+  if (
+    !Array.isArray(data.bookings) ||
+    !Array.isArray(data.records)
+  ) {
+    throw new Error("Invalid payment dashboard response.");
+  }
+
+  return data;
+}

@@ -1,3 +1,4 @@
+import { validateDraft } from "./billing.js";
 import { useState, useRef, useEffect } from "react";
 import { balance, cents } from "./billing";
 import "./payments.css";
@@ -159,6 +160,7 @@ export default function Payments({
         data.bookingId = bid;
         data.amount = cents(data.amount);
         data.reference = data.reference.trim().toUpperCase();
+        validateDraft(data, bookings, records, p.id);
       }
       if (op === "Void") {
         data.voidReason = data.voidReason.trim();
@@ -467,11 +469,11 @@ export default function Payments({
                         name="paymentType"
                         defaultValue={
                           p.paymentType ||
-                          (b.status === "Completed" ? "Final" : "Advance")
+                          (b.rentalStatus === "Completed" ? "Final" : "Advance")
                         }
                       >
                         <option>Advance</option>
-                        <option>Final</option>
+                        <option disabled={b.rentalStatus !== "Completed"}>Final</option>
                       </select>
                     </label>
                     <label className="field">
