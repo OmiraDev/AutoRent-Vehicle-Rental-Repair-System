@@ -1,38 +1,121 @@
-// Payment amounts are integer cents. Only the UI accepts decimal rupees.
+// Convert LKR rupees into integer cents
 export function cents(input) {
   const raw = String(input).trim();
-  if (!/^\d+(\.\d{1,2})?$/.test(raw))
-    throw Error("Enter a positive amount with up to two decimal places.");
-  const [r, f = ""] = raw.split(".");
-  const n = Number(r + f.padEnd(2, "0"));
-  if (!Number.isSafeInteger(n) || n <= 0) throw Error("Invalid amount.");
-  return n;
-}
-export function balance(b, rows) {
-  const sum = (s) =>
-    rows
-      .filter((p) => p.bookingId === b.id && p.status === s)
-      .reduce((n, p) => n + p.amount, 0);
-  const total = b.rental + b.late,
-    paid = sum("Recorded");
-  return { ...b, total, paid, due: total - paid, reserved: sum("Pending") };
-}
-export function validateDraft(data, bookings, rows, id) {
-  const b = bookings.find((x) => x.id === data.bookingId);
-  if (!b) throw Error("Select a booking.");
-  const others = rows.filter((p) => p.id !== id);
-  const bill = balance(b, others);
-  if (data.paymentType !== (b.status === "Completed" ? "Final" : "Advance"))
-    throw Error(
-      "Use Advance for confirmed bookings and Final after rental completion.",
+
+  if (!/^\d+(\.\d{1,2})?$/.test(raw)) {
+    throw new Error(
+      "Enter a positive amount with up to two decimal places."
     );
+  }
+
+  const [rupees, fraction = ""] = raw.split(".");
+
+  const amount = Number(
+    rupees + fraction.padEnd(2, "0")
+  );
+
+  if (!Number.isSafeInteger(amount) || amount <= 0) {
+    throw new Error("Invalid payment amount.");
+  }
+
+  return amount;
+}
+
+// Calculate booking balance using integer cents
+export function balance(b, rows) {
+  const sum = (status) =>
+    rows
+      .filter(
+        (payment) =>
+          payment.bookingId === b.id &&
+          payment.status === status
+      )
+      .reduce(
+        (total, payment) => total + payment.amount,
+        0
+      );
+
+  const total = b.rental + b.late;
+  const paid = sum("Recorded");
+  const reserved = sum("Pending");
+
+  return {
+    ...b,
+    total,
+    paid,
+    due: total - paid,
+    reserved,
+  };
+}
+
+// Validate payment before submission
+export function validateDraft(data, bookings, rows, id) {
+  const booking = bookings.find(
+    (item) => item.id === data.bookingId
+  );
+
+  if (!booking) {
+    throw new Error("Select a booking.");
+  }
+
+  if (booking.status !== "Approved") {
+    throw new Error(
+      "Payment requires an approved booking."
+    );
+  }
+
   if (
-    !data.reference.trim() ||
-    others.some(
-      (p) => p.reference.toUpperCase() === data.reference.trim().toUpperCase(),
-    )
-  )
-    throw Error("Enter a unique payment reference.");
-  if (data.amount > bill.due - bill.reserved)
-    throw Error("Amount exceeds balance after pending drafts.");
+    !Number.isSafeInteger(data.amount) ||
+    data.amount <= 0
+  ) {
+    throw new Error("Invalid payment amount.");
+  }
+
+  if (!["Advance", "Final"].includes(data.paymentType)) {
+    throw new Error("Invalid payment type.");
+  }
+
+  if (
+    data.paymentType === "Final" &&
+    booking.rentalStatus !== "Completed"
+  ) {
+    throw new Error(
+      "Final payment requires a completed rental."
+    );
+  }
+
+  if (!["Cash", "Card", "Bank Transfer"].includes(data.method)) {
+    throw new Error("Invalid payment method.");
+  }
+
+  const others = rows.filter(
+    (payment) => payment.id !== id
+  );
+
+  const reference = data.reference?.trim().toUpperCase();
+
+  if (!reference) {
+    throw new Error("Payment reference is required.");
+  }
+
+  const duplicate = others.some(
+    (payment) =>
+      payment.reference.trim().toUpperCase() === reference
+  );
+
+  if (duplicate) {
+    throw new Error("Payment reference already exists.");
+  }
+
+  const bill = balance(booking, others);
+
+  if (bill.due <= 0) {
+    throw new Error("Booking is already fully paid.");
+  }
+
+  if (data.amount > bill.due - bill.reserved) {
+    throw new Error(
+      "Payment exceeds the available balance."
+    );
+  }
 }
