@@ -178,11 +178,90 @@ const deleteRental = async (req, res) => {
         });
     }
 };
+// Pickup a vehicle
+const pickupRental = async (req, res) => {
+    try {
+        const { pickupMileage } = req.body;
+
+        const rental = await Rental.findById(req.params.id);
+
+        if (!rental) {
+            return res.status(404).json({
+                success: false,
+                message: "Rental not found"
+            });
+        }
+
+        if (rental.status !== "Draft") {
+            return res.status(400).json({
+                success: false,
+                message: "Only draft rentals can be picked up"
+            });
+        }
+
+        if (
+            pickupMileage === undefined ||
+            !Number.isFinite(Number(pickupMileage)) ||
+            Number(pickupMileage) < 0
+        ) {
+            return res.status(400).json({
+                success: false,
+                message: "Valid pickup mileage is required"
+            });
+        }
+
+        const booking = await Booking.findById(rental.bookingId);
+
+        if (!booking) {
+            return res.status(404).json({
+                success: false,
+                message: "Booking not found"
+            });
+        }
+
+        const vehicle = await Vehicle.findById(booking.vehicleId);
+
+        if (!vehicle) {
+            return res.status(404).json({
+                success: false,
+                message: "Vehicle not found"
+            });
+        }
+
+        if (vehicle.status !== "Available") {
+            return res.status(400).json({
+                success: false,
+                message: "Vehicle is not available"
+            });
+        }
+
+        rental.pickupMileage = Number(pickupMileage);
+        rental.status = "Active";
+
+        await rental.save();
+
+        vehicle.status = "Unavailable";
+        await vehicle.save();
+
+        res.status(200).json({
+            success: true,
+            message: "Vehicle picked up successfully",
+            data: rental
+        });
+
+    } catch (error) {
+        res.status(500).json({
+            success: false,
+            message: error.message
+        });
+    }
+};
 
 // Export controller functions
 module.exports = {
     getAllRentals,
     createRental,
+    pickupRental,
     getRentalById,
     updateRental,
     deleteRental
