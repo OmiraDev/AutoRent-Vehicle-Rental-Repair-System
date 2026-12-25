@@ -1,3 +1,7 @@
+const {
+    getPaymentDashboard
+} = require("../controllers/paymentDashboardController");
+
 const express = require("express");
 
 const router = express.Router();
@@ -19,6 +23,8 @@ router.post("/", createPayment);
 router.get("/", getPayments);
 
 // Get payment by ID
+router.get("/dashboard", getPaymentDashboard);
+
 router.get("/:id", getPaymentById);
 
 // Update payment
