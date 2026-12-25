@@ -79,3 +79,42 @@
 .desk,.portal,.job>*{min-width:0}
 @media(max-width:1000px){.ops-grid{grid-template-columns:1fr}.place{display:none}.Admin{display:flex;flex-direction:column}.rail{padding:12px 4% 0}.railTitle{display:none}.rail nav{flex-direction:row;margin-top:10px}.rail .tab{padding:12px}.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.Admin .mast{height:60px}.finder{margin:-32px 2% 25px;grid-template-columns:1fr 1fr}.coast h1{max-width:55%}}
 @media(max-width:680px){.mast{height:64px;gap:8px}.quick{gap:10px}.profileLink>span+span,.alerts b{display:none}.portal .logo{font-size:20px;gap:5px}.portal .logo-mark,.portal .avatar{width:31px;height:31px;font-size:15px}.signout,.alerts{font-size:12px}.portal .content{padding:18px 14px 30px}.portal nav{gap:18px}.rail nav{gap:2px}.coast{padding:22px 18px 80px;min-height:276px;background-position:65% center;align-items:start}.coast h1{max-width:90%;font-size:34px}.coast p{font-size:14px;max-width:60%}.finder{padding:13px;gap:10px;margin:-38px 2% 22px}.finder .field input{min-width:0;padding:6px;font-size:13px;min-height:43px;appearance:none}.finder .field select{padding:6px}.counter,.metrics{grid-template-columns:1fr 1fr;gap:8px}.counter button,.metrics button{padding:13px}.job{grid-template-columns:1.4fr 1fr;gap:10px}.job .thumb{display:none}.job button{grid-column:1/-1}.shift{gap:5px}.shift h1{font-size:24px}.portal .panel{padding:14px}.portal .panel-head h2{font-size:19px}.portal .table-wrap{margin:0}.nextTrip{padding:12px;gap:6px;font-size:14px}.nextTrip .btn{padding:8px}.Admin .mast .profileLink>span+span{display:block}.Admin .quick{width:100%;justify-content:space-between}.portal .table{font-size:13px}}
+/* Demo receipt-only printing */
+@media print {
+  @page {
+    size: A4;
+    margin: 12mm;
+  }
+
+  body:has(#modal:not([hidden])) #app,
+  body:has(#modal:not([hidden])) #toast {
+    display: none !important;
+  }
+
+  #modal:not([hidden]) {
+    display: block !important;
+    position: static !important;
+    background: white !important;
+    padding: 0 !important;
+    backdrop-filter: none !important;
+  }
+
+  #modal .modal-card {
+    width: 100% !important;
+    max-width: none !important;
+    max-height: none !important;
+    overflow: visible !important;
+    box-shadow: none !important;
+    border-radius: 0 !important;
+    padding: 0 !important;
+  }
+
+  #modal .modal-actions,
+  #modal .close {
+    display: none !important;
+  }
+
+  html, body {
+    background: white !important;
+  }
+}
