@@ -3,14 +3,33 @@ const mongoose = require("mongoose");
 const Booking = require("../models/Booking");
 const Rental = require("../models/Rental");
 const {
-    calculateTotalBill,
+    getBillInCents,
     calculateBalance,
     getTotalPaid,
     preparePaymentConfirmation,
-    rupeesToCents,
     centsToRupees
 } = require("../services/paymentService");
 const processingBookings = new Set();
+
+async function checkEligibility(bookingId, paymentType, res) {
+    const booking = await Booking.findById(bookingId);
+    if (!booking) {
+        res.status(404).json({ message: "Booking not found" });
+        return null;
+    }
+    if (booking.status !== "Approved") {
+        res.status(400).json({ message: "Payment requires an approved booking" });
+        return null;
+    }
+
+    const rental = await Rental.findOne({ bookingId, status: "Completed" });
+    if (paymentType === "Final" && rental?.status !== "Completed") {
+        res.status(400).json({ message: "Rental must be completed before final payment" });
+        return null;
+    }
+    return { booking, rental };
+}
+
 const createPayment = async (req, res) => {
     try {
         if (!req.user) {
@@ -45,39 +64,8 @@ const createPayment = async (req, res) => {
             });
         }
 
-       const booking = await Booking.findById(bookingId);
-
-if (!booking) {
-    return res.status(404).json({
-        message: "Booking not found"
-    });
-}
-
-if (!["Confirmed", "Completed"].includes(booking.status)) {
-    return res.status(400).json({
-        message: "Booking is not eligible for payment"
-    });
-}
-
-if (paymentType === "Advance" &&
-    booking.status !== "Confirmed") {
-    return res.status(400).json({
-        message: "Advance payment requires a confirmed booking"
-    });
-}
-
-if (paymentType === "Final") {
-    const rental = await Rental.findOne({
-        bookingId,
-        status: "Completed"
-    });
-
-    if (!rental) {
-        return res.status(400).json({
-            message: "Rental must be completed before final payment"
-        });
-    }
-} 
+        const context = await checkEligibility(bookingId, paymentType, res);
+        if (!context) return;
 
         const payment = await Payment.create({
             bookingId,
@@ -220,8 +208,17 @@ const updatePayment = async (req, res) => {
             });
         }
 
+        const draft = await Payment.findOne({ _id: id, status: "Pending" });
+        if (!draft) {
+            return res.status(404).json({ message: "Pending payment not found" });
+        }
+        const context = await checkEligibility(
+            draft.bookingId, changes.paymentType ?? draft.paymentType, res
+        );
+        if (!context) return;
+
         const payment = await Payment.findOneAndUpdate(
-            { _id: id, status: "Pending" },
+            { _id: id, status: "Pending", updatedAt: draft.updatedAt },
             { $set: changes },
             { new: true, runValidators: true }
         );
@@ -399,51 +396,11 @@ const confirmPayment = async (req, res) => {
         processingBookings.add(bookingId);
         lockKey = bookingId;
 
-        const booking = await Booking.findById(bookingId);
+        const context = await checkEligibility(bookingId, payment.paymentType, res);
+        if (!context) return;
+        const { booking, rental } = context;
 
-        if (!booking) {
-            return res.status(404).json({
-                message: "Booking not found"
-            });
-        }
-
-        if (!["Confirmed", "Completed"].includes(booking.status)) {
-            return res.status(400).json({
-                message: "Invalid booking status"
-            });
-        }
-
-        if (payment.paymentType === "Advance" &&
-            booking.status !== "Confirmed") {
-            return res.status(400).json({
-                message: "Advance requires a confirmed booking"
-            });
-        }
-
-        const rental = await Rental.findOne({
-            bookingId,
-            status: "Completed"
-        });
-
-        if (payment.paymentType === "Final" && !rental) {
-            return res.status(400).json({
-                message: "Rental must be completed"
-            });
-        }
-
-        const rentalCost = rupeesToCents(
-            booking.totalAmount
-        );
-
-        const lateFee = rupeesToCents(
-            rental?.lateFee ?? 0
-        );
-
-        const totalBill = calculateTotalBill(
-            rentalCost,
-            lateFee
-        );
-
+        const { totalBill } = getBillInCents(booking, rental);
         const totalPaid = await getTotalPaid(bookingId);
 
         const confirmation = preparePaymentConfirmation(
@@ -535,19 +492,7 @@ const getPaymentBalance = async (req, res) => {
             status: "Completed"
         });
 
-        const rentalCost = rupeesToCents(
-            booking.totalAmount
-        );
-
-        const lateFee = rupeesToCents(
-            rental?.lateFee ?? 0
-        );
-
-        const totalBill = calculateTotalBill(
-            rentalCost,
-            lateFee
-        );
-
+        const { rentalCost, lateFee, totalBill } = getBillInCents(booking, rental);
         const totalPaid = await getTotalPaid(bookingId);
 
         const remainingBalance = calculateBalance(

@@ -128,7 +128,16 @@ function centsToRupees(cents) {
     return cents / 100;
 }
 
+// Existing API contract: Booking and Rental charges in LKR, Payment.amount in cents.
+// Both balance and confirmation must convert charges exactly once.
+function getBillInCents(booking, rental) {
+    const rentalCost = rupeesToCents(booking.totalAmount);
+    const lateFee = rupeesToCents(rental?.lateFee ?? 0);
+    return { rentalCost, lateFee, totalBill: calculateTotalBill(rentalCost, lateFee) };
+}
+
 module.exports = {
+    getBillInCents,
     calculateTotalBill,
     calculateBalance,
     getTotalPaid,

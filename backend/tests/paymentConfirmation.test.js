@@ -31,7 +31,7 @@ describe("Payment Confirmation API Tests", () => {
 
         jest.spyOn(Booking, "findById").mockResolvedValue({
             totalAmount: 20000,
-            status: "Confirmed"
+            status: "Approved"
         });
 
         jest.spyOn(Rental, "findOne").mockResolvedValue(null);

@@ -31,7 +31,7 @@ describe("Payment Balance API Tests", () => {
 
         jest.spyOn(Booking, "findById").mockResolvedValue({
             totalAmount: 20000,
-            status: "Confirmed"
+            status: "Approved"
         });
 
         jest.spyOn(Rental, "findOne").mockResolvedValue({
@@ -46,6 +46,17 @@ describe("Payment Balance API Tests", () => {
 
     afterEach(() => {
         jest.restoreAllMocks();
+    });
+
+    test("Convert fractional LKR charges once and deduct recorded cents", async () => {
+        Booking.findById.mockResolvedValue({ status: "Approved", totalAmount: 100.05 });
+        Rental.findOne.mockResolvedValue({ status: "Completed", lateFee: 5.25 });
+        Payment.find.mockResolvedValue([{ amount: 750 }]);
+        const res = await request(app).get(`/api/payments/balance/${bookingId}`);
+        expect(res.status).toBe(200);
+        expect(res.body).toMatchObject({
+            currency: "LKR", totalBill: 105.30, totalPaid: 7.50, remainingBalance: 97.80
+        });
     });
 
     test("Calculate correct remaining balance", async () => {
