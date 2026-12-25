@@ -32,8 +32,24 @@ function MaintenanceHistory() {
   ]);
 
   const getStatusStyle = (status) => ({
-    backgroundColor: "#dcfce7",
-    color: "#166534",
+    backgroundColor:
+      status === "Completed"
+        ? "#dcfce7"
+        : status === "In Progress"
+        ? "#dbeafe"
+        : status === "Cancelled"
+        ? "#fee2e2"
+        : "#fef3c7",
+
+    color:
+      status === "Completed"
+        ? "#166534"
+        : status === "In Progress"
+        ? "#1e40af"
+        : status === "Cancelled"
+        ? "#991b1b"
+        : "#92400e",
+
     padding: "6px 12px",
     borderRadius: "20px",
     fontSize: "12px",
@@ -69,7 +85,9 @@ function MaintenanceHistory() {
       </div>
 
       <div style={styles.tableContainer}>
-        <h3 style={styles.sectionTitle}>Previous Maintenance Records</h3>
+        <h3 style={styles.sectionTitle}>
+          Previous Maintenance Records
+        </h3>
 
         <table style={styles.table}>
           <thead>
@@ -117,24 +135,29 @@ const styles = {
     backgroundColor: "#f8fafc",
     minHeight: "100vh",
   },
+
   header: {
     marginBottom: "25px",
   },
+
   title: {
     fontSize: "26px",
     color: "#1e293b",
     marginBottom: "8px",
   },
+
   subtitle: {
     color: "#64748b",
     fontSize: "14px",
   },
+
   summary: {
     display: "flex",
     gap: "20px",
     marginBottom: "25px",
     flexWrap: "wrap",
   },
+
   summaryCard: {
     backgroundColor: "#ffffff",
     padding: "20px",
@@ -142,21 +165,25 @@ const styles = {
     minWidth: "180px",
     boxShadow: "0 2px 8px rgba(0,0,0,0.05)",
   },
+
   tableContainer: {
     backgroundColor: "#ffffff",
     padding: "25px",
     borderRadius: "10px",
     overflowX: "auto",
   },
+
   sectionTitle: {
     color: "#1e293b",
     marginBottom: "20px",
   },
+
   table: {
     width: "100%",
     borderCollapse: "collapse",
     textAlign: "left",
   },
+
   th: {
     padding: "14px",
     backgroundColor: "#f1f5f9",
@@ -164,12 +191,14 @@ const styles = {
     fontSize: "13px",
     borderBottom: "1px solid #e2e8f0",
   },
+
   td: {
     padding: "14px",
     color: "#334155",
     fontSize: "13px",
     borderBottom: "1px solid #e2e8f0",
   },
+
   note: {
     marginTop: "20px",
     color: "#94a3b8",
