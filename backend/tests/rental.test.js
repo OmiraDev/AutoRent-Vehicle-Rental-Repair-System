@@ -261,4 +261,144 @@ describe("Rental API Tests", () => {
         expect(response.body.message).toBe("Rental not found");
     });
 
+     // Test 12: Successfully pickup a vehicle
+    test("Should pickup a vehicle successfully", async () => {
+        const mockRental = {
+            _id: "rental1",
+            bookingId: "booking1",
+            status: "Draft",
+            pickupMileage: 1000,
+            save: jest.fn().mockResolvedValue(true)
+        };
+
+        const mockBooking = {
+            _id: "booking1",
+            vehicleId: "vehicle1"
+        };
+
+        const mockVehicle = {
+            _id: "vehicle1",
+            status: "Available",
+            save: jest.fn().mockResolvedValue(true)
+        };
+
+        Rental.findById.mockResolvedValue(mockRental);
+        Booking.findById.mockResolvedValue(mockBooking);
+        Vehicle.findById.mockResolvedValue(mockVehicle);
+
+        const response = await request(app)
+            .patch("/api/rentals/rental1/pickup")
+            .send({
+                pickupMileage: 1200
+            });
+
+        expect(response.statusCode).toBe(200);
+        expect(response.body.success).toBe(true);
+        expect(mockRental.status).toBe("Active");
+        expect(mockRental.pickupMileage).toBe(1200);
+        expect(mockRental.save).toHaveBeenCalled();
+        expect(mockVehicle.status).toBe("Unavailable");
+        expect(mockVehicle.save).toHaveBeenCalled();
+    });
+
+    // Test 13: Return 404 when rental is not found during pickup
+    test("Should return 404 when pickup rental is not found", async () => {
+        Rental.findById.mockResolvedValue(null);
+
+        const response = await request(app)
+            .patch("/api/rentals/unknown/pickup")
+            .send({
+                pickupMileage: 1200
+            });
+
+        expect(response.statusCode).toBe(404);
+        expect(response.body.message).toBe("Rental not found");
+    });
+
+    // Test 14: Reject pickup for non-draft rental
+    test("Should reject pickup when rental is not in Draft status", async () => {
+        Rental.findById.mockResolvedValue({
+            _id: "rental1",
+            status: "Active"
+        });
+
+        const response = await request(app)
+            .patch("/api/rentals/rental1/pickup")
+            .send({
+                pickupMileage: 1200
+            });
+
+        expect(response.statusCode).toBe(400);
+        expect(response.body.message).toBe(
+            "Only draft rentals can be picked up"
+        );
+    });
+
+    // Test 15: Reject pickup without valid mileage
+    test("Should reject pickup when mileage is invalid", async () => {
+        Rental.findById.mockResolvedValue({
+            _id: "rental1",
+            status: "Draft"
+        });
+
+        const response = await request(app)
+            .patch("/api/rentals/rental1/pickup")
+            .send({
+                pickupMileage: -100
+            });
+
+        expect(response.statusCode).toBe(400);
+        expect(response.body.message).toBe(
+            "Valid pickup mileage is required"
+        );
+    });
+
+    // Test 16: Return 404 when booking is not found during pickup
+    test("Should return 404 when booking is not found during pickup", async () => {
+        Rental.findById.mockResolvedValue({
+            _id: "rental1",
+            bookingId: "booking1",
+            status: "Draft"
+        });
+
+        Booking.findById.mockResolvedValue(null);
+
+        const response = await request(app)
+            .patch("/api/rentals/rental1/pickup")
+            .send({
+                pickupMileage: 1200
+            });
+
+        expect(response.statusCode).toBe(404);
+        expect(response.body.message).toBe("Booking not found");
+    });
+
+    // Test 17: Reject pickup when vehicle is unavailable
+    test("Should reject pickup when vehicle is unavailable", async () => {
+        Rental.findById.mockResolvedValue({
+            _id: "rental1",
+            bookingId: "booking1",
+            status: "Draft"
+        });
+
+        Booking.findById.mockResolvedValue({
+            _id: "booking1",
+            vehicleId: "vehicle1"
+        });
+
+        Vehicle.findById.mockResolvedValue({
+            _id: "vehicle1",
+            status: "Maintenance"
+        });
+
+        const response = await request(app)
+            .patch("/api/rentals/rental1/pickup")
+            .send({
+                pickupMileage: 1200
+            });
+
+        expect(response.statusCode).toBe(400);
+        expect(response.body.message).toBe("Vehicle is not available");
+    });
+
 });
