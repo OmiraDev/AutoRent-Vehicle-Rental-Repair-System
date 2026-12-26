@@ -272,6 +272,13 @@ const startMaintenance = async (req, res) => {
     try {
         const { id } = req.params;
 
+        // Validate Maintenance ID
+        if (!mongoose.Types.ObjectId.isValid(id)) {
+            return res.status(400).json({
+                message: "Invalid maintenance ID"
+            });
+        }
+
         const maintenance = await Maintenance.findById(id);
 
         if (!maintenance) {
@@ -305,6 +312,13 @@ const startMaintenance = async (req, res) => {
 const completeMaintenance = async (req, res) => {
     try {
         const { id } = req.params;
+
+        // Validate Maintenance ID
+        if (!mongoose.Types.ObjectId.isValid(id)) {
+            return res.status(400).json({
+                message: "Invalid maintenance ID"
+            });
+        }
 
         const maintenance = await Maintenance.findById(id);
 
@@ -342,6 +356,13 @@ const cancelMaintenance = async (req, res) => {
     try {
         const { id } = req.params;
 
+        // Validate Maintenance ID
+        if (!mongoose.Types.ObjectId.isValid(id)) {
+            return res.status(400).json({
+                message: "Invalid maintenance ID"
+            });
+        }
+
         const maintenance = await Maintenance.findById(id);
 
         if (!maintenance) {
@@ -370,6 +391,8 @@ const cancelMaintenance = async (req, res) => {
         });
     }
 };
+
+
 
 module.exports = {
     createMaintenance,
