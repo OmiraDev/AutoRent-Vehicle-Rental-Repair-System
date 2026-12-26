@@ -18,14 +18,41 @@ The system has three user roles:
 - Public registration must create Customer accounts only.
 - Logout must clear the client's authentication session/token.
 
-3. Authorization Rules
+JWT Security Rules
 
-- Admin can view and manage user accounts.
-- Staff cannot change user roles or manage user accounts.
-- Customers can view and update only their own profiles.
-- Only Admin can change user roles and account statuses.
-- Customers cannot access or modify another customer's private information.
-- Every protected backend route must check user permissions.
+- JWT access tokens must be generated after successful login.
+- Tokens must contain the authenticated user's ID and role.
+- Tokens must have an expiry time.
+- The backend must verify the JWT signature before allowing access to protected routes.
+- Missing, malformed, invalid or expired tokens must be rejected.
+- Requests with missing or invalid authentication must receive HTTP 401 Unauthorized.
+- Authenticated users without the required permissions must receive HTTP 403 Forbidden.
+- JWT secrets must be stored securely in environment variables.
+- Logout must clear the authentication token from the client.
+
+3. Role-Permission Matrix
+
+Permission| Admin| Staff| Customer
+View all users| Yes| No| No
+Manage user accounts| Yes| No| No
+Change user roles| Yes| No| No
+Activate or deactivate accounts| Yes| No| No
+View own profile| Yes| Yes| Yes
+Update own profile| Yes| Yes| Yes
+Manage vehicles| Yes| Yes| No
+Manage bookings| Yes| Yes| Own bookings only
+Manage rentals| Yes| Yes| No
+Manage payments| Yes| Yes| Own payments only
+Manage maintenance| Yes| Yes| No
+
+Authorization Rules
+
+- Only Admin can manage user accounts, roles and account statuses.
+- Staff cannot manage user accounts or change user roles.
+- Customers can access and update only their own profiles.
+- Customers can manage only their own bookings and view their own payment information.
+- Every protected backend route must verify user permissions.
+- Public registration must create Customer accounts only.
 
 4. User Data Fields
 
@@ -78,3 +105,32 @@ The system has three user roles:
 8. Team Agreement
 
 These are the proposed initial contracts for the Users and Authentication module. Shared API conventions and permissions must be reviewed and agreed upon by all team members before integration.
+
+## 9. Proposed API Response Format
+
+### Successful Response
+
+{
+  "success": true,
+  "message": "Request completed successfully",
+  "data": {}
+}
+
+### Error Response
+
+{
+  "success": false,
+  "message": "An error occurred",
+  "error": "Error description"
+}
+
+### API Response Rules
+
+- All modules should follow a consistent response structure.
+- Successful requests should return an appropriate HTTP status code.
+- Error responses should include a meaningful message.
+- Validation errors should return HTTP 400.
+- Authentication errors should return HTTP 401.
+- Authorization errors should return HTTP 403.
+- Resource not found errors should return HTTP 404.
+- Duplicate or conflicting data should return HTTP 409.
