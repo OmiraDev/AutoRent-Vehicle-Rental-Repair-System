@@ -201,6 +201,8 @@ const pickupRental = async (req, res) => {
 
         if (
             pickupMileage === undefined ||
+            pickupMileage === null ||
+            pickupMileage === "" ||
             !Number.isFinite(Number(pickupMileage)) ||
             Number(pickupMileage) < 0
         ) {
@@ -209,7 +211,6 @@ const pickupRental = async (req, res) => {
                 message: "Valid pickup mileage is required"
             });
         }
-
         const booking = await Booking.findById(rental.bookingId);
 
         if (!booking) {

@@ -300,7 +300,81 @@ describe("Rental API Tests", () => {
         expect(mockVehicle.status).toBe("Unavailable");
         expect(mockVehicle.save).toHaveBeenCalled();
     });
+    // Test: Reject pickup when mileage is null
+    test("Should reject pickup when mileage is null", async () => {
+        Rental.findById.mockResolvedValue({
+            _id: "rental1",
+            status: "Draft"
+        });
 
+        const response = await request(app)
+            .patch("/api/rentals/rental1/pickup")
+            .send({
+                pickupMileage: null
+            });
+
+        expect(response.statusCode).toBe(400);
+        expect(response.body.message).toBe(
+            "Valid pickup mileage is required"
+        );
+    });
+
+    // Test: Reject pickup when mileage is empty
+    test("Should reject pickup when mileage is empty", async () => {
+        Rental.findById.mockResolvedValue({
+            _id: "rental1",
+            status: "Draft"
+        });
+
+        const response = await request(app)
+            .patch("/api/rentals/rental1/pickup")
+            .send({
+                pickupMileage: ""
+            });
+
+        expect(response.statusCode).toBe(400);
+        expect(response.body.message).toBe(
+            "Valid pickup mileage is required"
+        );
+    });
+
+    // Test: Reject pickup when mileage is not numeric
+    test("Should reject pickup when mileage is not numeric", async () => {
+        Rental.findById.mockResolvedValue({
+            _id: "rental1",
+            status: "Draft"
+        });
+
+        const response = await request(app)
+            .patch("/api/rentals/rental1/pickup")
+            .send({
+                pickupMileage: "abc"
+            });
+
+        expect(response.statusCode).toBe(400);
+        expect(response.body.message).toBe(
+            "Valid pickup mileage is required"
+        );
+    });
+
+    // Test: Reject pickup when mileage is negative
+    test("Should reject pickup when mileage is negative", async () => {
+        Rental.findById.mockResolvedValue({
+            _id: "rental1",
+            status: "Draft"
+        });
+
+        const response = await request(app)
+            .patch("/api/rentals/rental1/pickup")
+            .send({
+                pickupMileage: -100
+            });
+
+        expect(response.statusCode).toBe(400);
+        expect(response.body.message).toBe(
+            "Valid pickup mileage is required"
+        );
+    });
     // Test 13: Return 404 when rental is not found during pickup
     test("Should return 404 when pickup rental is not found", async () => {
         Rental.findById.mockResolvedValue(null);
