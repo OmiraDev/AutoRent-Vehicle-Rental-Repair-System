@@ -18,17 +18,57 @@ jobs:
         with:
           node-version: '24'
 
+      - name: Prepare verification evidence
+        run: mkdir -p "$RUNNER_TEMP/payment-evidence"
+
       - name: Install backend dependencies
         working-directory: backend
         run: npm ci
 
       - name: Run backend tests
         working-directory: backend
-        run: npm test
+        shell: bash
+        run: |
+          npm test -- --coverage \
+            --collectCoverageFrom=controllers/paymentController.js \
+            --collectCoverageFrom=controllers/paymentDashboardController.js \
+            --collectCoverageFrom=services/paymentService.js \
+            --collectCoverageFrom=models/Payment.js \
+            --collectCoverageFrom=routes/paymentRoutes.js \
+            --coverageReporters=text \
+            --coverageReporters=json-summary \
+            --coverageReporters=html \
+            --coverageDirectory=coverage/payment 2>&1 | tee "$RUNNER_TEMP/payment-evidence/backend-tests.txt"
 
       - name: Install frontend dependencies
         working-directory: frontend
         run: npm ci
+
+      - name: Run frontend payment tests
+        working-directory: frontend
+        shell: bash
+        run: |
+          node --test tests/billing.test.mjs tests/paymentService.test.mjs tests/paymentActions.test.mjs tests/paymentUi.test.mjs 2>&1 | tee "$RUNNER_TEMP/payment-evidence/frontend-tests.txt"
+
+      - name: Run payment browser fixture checks
+        working-directory: frontend
+        timeout-minutes: 10
+        shell: bash
+        env:
+          PAYMENT_BROWSER_TOOL_DIR: ${{ runner.temp }}/payment-browser-tools
+          PAYMENT_BROWSER_EVIDENCE: ${{ runner.temp }}/payment-evidence
+          PAYMENT_BROWSER_USE_BUNDLED: '1'
+          PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/playwright-browsers
+        run: |
+          mkdir -p "$PAYMENT_BROWSER_TOOL_DIR"
+          npm install --prefix "$PAYMENT_BROWSER_TOOL_DIR" --no-save --no-package-lock --ignore-scripts --no-audit --no-fund playwright@1.66.1
+          "$PAYMENT_BROWSER_TOOL_DIR/node_modules/.bin/playwright" install --with-deps chromium
+          node tests/paymentBrowserSmoke.mjs 2>&1 | tee "$PAYMENT_BROWSER_EVIDENCE/browser-tests.txt"
+
+      - name: Build payment component
+        working-directory: frontend
+        run: |
+          node --input-type=module -e "import { build } from 'vite'; await build({build:{write:false,lib:{entry:'src/pages/PaymentPage.jsx',formats:['es'],fileName:'paymentpage'}}})"
 
       - name: Run ESLint
         working-directory: frontend
@@ -40,3 +80,37 @@ jobs:
 
       - name: Build Docker images
         run: docker compose build
+
+      - name: Start Docker services
+        run: docker compose up -d --wait
+
+      - name: Run Docker smoke tests
+        run: |
+          curl --noproxy '*' --fail --retry 15 --retry-all-errors --retry-delay 2 --max-time 10 http://127.0.0.1:5000/api/health
+          curl --noproxy '*' --fail --retry 15 --retry-all-errors --retry-delay 2 --max-time 10 http://127.0.0.1:5173/
+          test "$(curl -sS --max-time 10 -o /dev/null -w '%{http_code}' http://127.0.0.1:5000/api/payments/dashboard)" = "401"
+
+      - name: Run MongoDB payment integration tests
+        timeout-minutes: 5
+        shell: bash
+        run: |
+          docker compose exec -T backend node scripts/payment-integration.js 2>&1 | tee "$RUNNER_TEMP/payment-evidence/mongodb-integration.txt"
+
+      - name: Show Docker logs on failure
+        if: failure()
+        run: docker compose logs --tail=80
+
+      - name: Stop Docker services
+        if: always()
+        run: docker compose down
+
+      - name: Upload payment verification evidence
+        if: always()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: payment-verification-evidence
+          path: |
+            ${{ runner.temp }}/payment-evidence/
+            backend/coverage/payment/
+          if-no-files-found: warn
+          retention-days: 30

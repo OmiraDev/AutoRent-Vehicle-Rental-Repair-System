@@ -1,7 +1,96 @@
 const Payment = require("../models/Payment");
 const mongoose = require("mongoose");
+const Booking = require("../models/Booking");
+const Rental = require("../models/Rental");
+const {
+    getBillInCents,
+    calculateBalance,
+    getTotalPaid,
+    preparePaymentConfirmation,
+    centsToRupees
+} = require("../services/paymentService");
+const processingBookings = new Set();
+
+function acquireBookingLock(bookingId, res) {
+    const key = String(bookingId).toLowerCase();
+
+    if (processingBookings.has(key)) {
+        res.status(409).json({
+            message: "Another payment is being processed"
+        });
+
+        return null;
+    }
+
+    processingBookings.add(key);
+
+    return key;
+}
+
+function releaseBookingLock(key) {
+    if (key) {
+        processingBookings.delete(key);
+    }
+}
+
+async function checkEligibility(bookingId, paymentType, res) {
+    const booking = await Booking.findById(bookingId);
+    if (!booking) {
+        res.status(404).json({ message: "Booking not found" });
+        return null;
+    }
+    if (booking.status !== "Approved") {
+        res.status(400).json({ message: "Payment requires an approved booking" });
+        return null;
+    }
+
+    const rental = await Rental.findOne({ bookingId, status: "Completed" });
+    if (paymentType === "Final" && rental?.status !== "Completed") {
+        res.status(400).json({ message: "Rental must be completed before final payment" });
+        return null;
+    }
+    return { booking, rental };
+}
+
+async function checkDraftBalance(bookingId, amount, context, res, excludeId) {
+    const { totalBill } = getBillInCents(
+        context.booking,
+        context.rental
+    );
+
+    const query = {
+        bookingId,
+        status: { $in: ["Pending", "Recorded"] }
+    };
+
+    if (excludeId) {
+        query._id = { $ne: excludeId };
+    }
+
+    const payments = await Payment.find(query);
+
+    const reserved = payments.reduce(
+        (total, payment) => total + payment.amount,
+        0
+    );
+
+    if (
+        !Number.isSafeInteger(reserved) ||
+        reserved < 0 ||
+        amount > totalBill - reserved
+    ) {
+        res.status(409).json({
+            message: "Payment exceeds available balance"
+        });
+        return false;
+    }
+
+    return true;
+}
 
 const createPayment = async (req, res) => {
+    let lockKey;
+
     try {
         if (!req.user) {
             return res.status(401).json({
@@ -35,22 +124,16 @@ const createPayment = async (req, res) => {
             });
         }
 
-        if (!mongoose.models.Booking) {
-            return res.status(503).json({
-                message: "Booking service unavailable"
-            });
-        }
+        lockKey = acquireBookingLock(bookingId, res);
 
-        const booking = await mongoose.models.Booking.findOne({
-            _id: bookingId,
-            status: "Approved"
-        });
+        if (!lockKey) return;
 
-        if (!booking) {
-            return res.status(404).json({
-                message: "Approved booking not found"
-            });
-        }
+        const context = await checkEligibility(bookingId, paymentType, res);
+        if (!context) return;
+
+        if (!(await checkDraftBalance(
+            bookingId, amount, context, res
+        ))) return;
 
         const payment = await Payment.create({
             bookingId,
@@ -82,6 +165,8 @@ const createPayment = async (req, res) => {
         return res.status(500).json({
             message: "Internal server error"
         });
+    } finally {
+        releaseBookingLock(lockKey);
     }
 };
 
@@ -153,6 +238,8 @@ const getPaymentById = async (req, res) => {
 
 // Update pending payment
 const updatePayment = async (req, res) => {
+    let lockKey;
+
     try {
         if (!checkStaff(req, res)) return;
 
@@ -193,8 +280,29 @@ const updatePayment = async (req, res) => {
             });
         }
 
+        const draft = await Payment.findOne({ _id: id, status: "Pending" });
+        if (!draft) {
+            return res.status(404).json({ message: "Pending payment not found" });
+        }
+        lockKey = acquireBookingLock(draft.bookingId, res);
+
+        if (!lockKey) return;
+
+        const context = await checkEligibility(
+            draft.bookingId, changes.paymentType ?? draft.paymentType, res
+        );
+        if (!context) return;
+
+        if (!(await checkDraftBalance(
+            draft.bookingId,
+            changes.amount ?? draft.amount,
+            context,
+            res,
+            id
+        ))) return;
+
         const payment = await Payment.findOneAndUpdate(
-            { _id: id, status: "Pending" },
+            { _id: id, status: "Pending", updatedAt: draft.updatedAt },
             { $set: changes },
             { new: true, runValidators: true }
         );
@@ -227,6 +335,8 @@ const updatePayment = async (req, res) => {
         return res.status(500).json({
             message: "Failed to update payment"
         });
+    } finally {
+        releaseBookingLock(lockKey);
     }
 };
 
@@ -273,10 +383,240 @@ const deletePayment = async (req, res) => {
     }
 };
 
+// Void a recorded payment
+const voidPayment = async (req, res) => {
+    try {
+        if (!checkStaff(req, res)) return;
+
+        const { id } = req.params;
+        const { voidReason } = req.body || {};
+
+        if (!mongoose.isObjectIdOrHexString(id)) {
+            return res.status(400).json({
+                message: "Invalid payment ID"
+            });
+        }
+
+        if (
+            typeof voidReason !== "string" ||
+            voidReason.trim().length < 5 ||
+            voidReason.trim().length > 500
+        ) {
+            return res.status(400).json({
+                message: "Provide a valid void reason"
+            });
+        }
+
+        const payment = await Payment.findOneAndUpdate(
+            {
+                _id: id,
+                status: "Recorded"
+            },
+            {
+                $set: {
+                    status: "Voided",
+                    voidReason: voidReason.trim()
+                }
+            },
+            {
+                new: true,
+                runValidators: true
+            }
+        );
+
+        if (!payment) {
+            return res.status(409).json({
+                message: "Recorded payment not found or already voided"
+            });
+        }
+
+        return res.status(200).json({
+            message: "Payment voided successfully",
+            payment
+        });
+
+    } catch (error) {
+        return res.status(500).json({
+            message: "Failed to void payment"
+        });
+    }
+};
+
+// Confirm payment
+const confirmPayment = async (req, res) => {
+    let lockKey;
+
+    try {
+        if (!checkStaff(req, res)) return;
+
+        const { id } = req.params;
+
+        if (!mongoose.isObjectIdOrHexString(id)) {
+            return res.status(400).json({
+                message: "Invalid payment ID"
+            });
+        }
+
+        const payment = await Payment.findById(id);
+
+        if (!payment) {
+            return res.status(404).json({
+                message: "Payment not found"
+            });
+        }
+
+        if (payment.status !== "Pending") {
+            return res.status(409).json({
+                message: "Payment is not pending"
+            });
+        }
+
+        const bookingId = payment.bookingId.toString();
+
+        lockKey = acquireBookingLock(bookingId, res);
+
+        if (!lockKey) return;
+
+        const context = await checkEligibility(bookingId, payment.paymentType, res);
+        if (!context) return;
+        const { booking, rental } = context;
+
+        const { totalBill } = getBillInCents(booking, rental);
+        const totalPaid = await getTotalPaid(bookingId);
+
+        const confirmation = preparePaymentConfirmation(
+            payment,
+            totalBill,
+            totalPaid
+        );
+
+        const updatedPayment = await Payment.findOneAndUpdate(
+            {
+                _id: id,
+                status: "Pending",
+                amount: payment.amount,
+                paymentType: payment.paymentType,
+                updatedAt: payment.updatedAt
+            },
+            {
+                $set: {
+                    status: confirmation.status,
+                    paymentDate: confirmation.paymentDate
+                }
+            },
+            {
+                new: true,
+                runValidators: true
+            }
+        );
+
+        if (!updatedPayment) {
+            return res.status(409).json({
+                message: "Payment changed or already processed"
+            });
+        }
+
+        return res.status(200).json({
+            message: "Payment confirmed successfully",
+            payment: updatedPayment,
+            totalBillCents: totalBill,
+            remainingBalanceCents:
+                confirmation.remainingBalance
+        });
+
+    } catch (error) {
+        if ([
+            "Payment exceeds remaining balance",
+            "Bill already fully paid",
+            "Overpayment detected",
+            "Invalid payment amount"
+        ].includes(error.message)) {
+            return res.status(409).json({
+                message: error.message
+            });
+        }
+
+        return res.status(500).json({
+            message: "Payment confirmation failed"
+        });
+
+    } finally {
+        releaseBookingLock(lockKey);
+    }
+};
+
+// Get payment balance
+const getPaymentBalance = async (req, res) => {
+    try {
+        if (!checkStaff(req, res)) return;
+
+        const { bookingId } = req.params;
+
+        if (!mongoose.isObjectIdOrHexString(bookingId)) {
+            return res.status(400).json({
+                message: "Invalid booking ID"
+            });
+        }
+
+        const booking = await Booking.findById(bookingId);
+
+        if (!booking) {
+            return res.status(404).json({
+                message: "Booking not found"
+            });
+        }
+
+        const rental = await Rental.findOne({
+            bookingId,
+            status: "Completed"
+        });
+
+        const { rentalCost, lateFee, totalBill } = getBillInCents(booking, rental);
+        const totalPaid = await getTotalPaid(bookingId);
+
+        const remainingBalance = calculateBalance(
+            totalBill,
+            totalPaid
+        );
+
+        return res.status(200).json({
+            bookingId,
+            currency: "LKR",
+            rentalCost: centsToRupees(rentalCost),
+            lateFee: centsToRupees(lateFee),
+            totalBill: centsToRupees(totalBill),
+            totalPaid: centsToRupees(totalPaid),
+            remainingBalance: centsToRupees(
+                remainingBalance
+            ),
+            paymentStatus:
+                remainingBalance === 0
+                    ? "Fully Paid"
+                    : totalPaid > 0
+                    ? "Partially Paid"
+                    : "Unpaid"
+        });
+
+    } catch (error) {
+        if (error.message === "Overpayment detected") {
+            return res.status(409).json({
+                message: "Recorded payments exceed the bill"
+            });
+        }
+
+        return res.status(500).json({
+            message: "Failed to calculate balance"
+        });
+    }
+};
+
 module.exports = {
     createPayment,
     getPayments,
     getPaymentById,
     updatePayment,
-    deletePayment
+    deletePayment,
+    voidPayment,
+    confirmPayment,
+    getPaymentBalance
 };
