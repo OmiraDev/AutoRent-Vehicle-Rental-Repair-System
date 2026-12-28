@@ -49,3 +49,19 @@ jobs:
 
       - name: Build Docker images
         run: docker compose build
+      - name: Start Docker services
+        run: docker compose up -d --wait
+
+      - name: Run Docker smoke tests
+        run: |
+          curl --noproxy '*' --fail --retry 15 --retry-all-errors --retry-delay 2 --max-time 10 http://127.0.0.1:5000/api/health
+          curl --noproxy '*' --fail --retry 15 --retry-all-errors --retry-delay 2 --max-time 10 http://127.0.0.1:5173/
+          test "$(curl -sS --max-time 10 -o /dev/null -w '%{http_code}' http://127.0.0.1:5000/api/payments/dashboard)" = "401"
+
+      - name: Show Docker logs on failure
+        if: failure()
+        run: docker compose logs --tail=80
+
+      - name: Stop Docker services
+        if: always()
+        run: docker compose down
