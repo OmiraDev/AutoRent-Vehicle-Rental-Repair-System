@@ -11,6 +11,28 @@ const {
 } = require("../services/paymentService");
 const processingBookings = new Set();
 
+function acquireBookingLock(bookingId, res) {
+    const key = String(bookingId).toLowerCase();
+
+    if (processingBookings.has(key)) {
+        res.status(409).json({
+            message: "Another payment is being processed"
+        });
+
+        return null;
+    }
+
+    processingBookings.add(key);
+
+    return key;
+}
+
+function releaseBookingLock(key) {
+    if (key) {
+        processingBookings.delete(key);
+    }
+}
+
 async function checkEligibility(bookingId, paymentType, res) {
     const booking = await Booking.findById(bookingId);
     if (!booking) {
@@ -67,6 +89,8 @@ async function checkDraftBalance(bookingId, amount, context, res, excludeId) {
 }
 
 const createPayment = async (req, res) => {
+    let lockKey;
+
     try {
         if (!req.user) {
             return res.status(401).json({
@@ -99,6 +123,10 @@ const createPayment = async (req, res) => {
                 message: "Invalid payment amount"
             });
         }
+
+        lockKey = acquireBookingLock(bookingId, res);
+
+        if (!lockKey) return;
 
         const context = await checkEligibility(bookingId, paymentType, res);
         if (!context) return;
@@ -137,6 +165,8 @@ const createPayment = async (req, res) => {
         return res.status(500).json({
             message: "Internal server error"
         });
+    } finally {
+        releaseBookingLock(lockKey);
     }
 };
 
@@ -208,6 +238,8 @@ const getPaymentById = async (req, res) => {
 
 // Update pending payment
 const updatePayment = async (req, res) => {
+    let lockKey;
+
     try {
         if (!checkStaff(req, res)) return;
 
@@ -252,6 +284,10 @@ const updatePayment = async (req, res) => {
         if (!draft) {
             return res.status(404).json({ message: "Pending payment not found" });
         }
+        lockKey = acquireBookingLock(draft.bookingId, res);
+
+        if (!lockKey) return;
+
         const context = await checkEligibility(
             draft.bookingId, changes.paymentType ?? draft.paymentType, res
         );
@@ -299,6 +335,8 @@ const updatePayment = async (req, res) => {
         return res.status(500).json({
             message: "Failed to update payment"
         });
+    } finally {
+        releaseBookingLock(lockKey);
     }
 };
 
@@ -435,14 +473,9 @@ const confirmPayment = async (req, res) => {
 
         const bookingId = payment.bookingId.toString();
 
-        if (processingBookings.has(bookingId)) {
-            return res.status(409).json({
-                message: "Another payment is being processed"
-            });
-        }
+        lockKey = acquireBookingLock(bookingId, res);
 
-        processingBookings.add(bookingId);
-        lockKey = bookingId;
+        if (!lockKey) return;
 
         const context = await checkEligibility(bookingId, payment.paymentType, res);
         if (!context) return;
@@ -508,9 +541,7 @@ const confirmPayment = async (req, res) => {
         });
 
     } finally {
-        if (lockKey) {
-            processingBookings.delete(lockKey);
-        }
+        releaseBookingLock(lockKey);
     }
 };
 
