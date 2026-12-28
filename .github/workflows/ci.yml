@@ -58,6 +58,10 @@ jobs:
           curl --noproxy '*' --fail --retry 15 --retry-all-errors --retry-delay 2 --max-time 10 http://127.0.0.1:5173/
           test "$(curl -sS --max-time 10 -o /dev/null -w '%{http_code}' http://127.0.0.1:5000/api/payments/dashboard)" = "401"
 
+      - name: Run MongoDB payment integration tests
+        timeout-minutes: 5
+        run: docker compose exec -T backend node scripts/payment-integration.js
+
       - name: Show Docker logs on failure
         if: failure()
         run: docker compose logs --tail=80
