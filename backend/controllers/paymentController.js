@@ -30,6 +30,42 @@ async function checkEligibility(bookingId, paymentType, res) {
     return { booking, rental };
 }
 
+async function checkDraftBalance(bookingId, amount, context, res, excludeId) {
+    const { totalBill } = getBillInCents(
+        context.booking,
+        context.rental
+    );
+
+    const query = {
+        bookingId,
+        status: { $in: ["Pending", "Recorded"] }
+    };
+
+    if (excludeId) {
+        query._id = { $ne: excludeId };
+    }
+
+    const payments = await Payment.find(query);
+
+    const reserved = payments.reduce(
+        (total, payment) => total + payment.amount,
+        0
+    );
+
+    if (
+        !Number.isSafeInteger(reserved) ||
+        reserved < 0 ||
+        amount > totalBill - reserved
+    ) {
+        res.status(409).json({
+            message: "Payment exceeds available balance"
+        });
+        return false;
+    }
+
+    return true;
+}
+
 const createPayment = async (req, res) => {
     try {
         if (!req.user) {
@@ -66,6 +102,10 @@ const createPayment = async (req, res) => {
 
         const context = await checkEligibility(bookingId, paymentType, res);
         if (!context) return;
+
+        if (!(await checkDraftBalance(
+            bookingId, amount, context, res
+        ))) return;
 
         const payment = await Payment.create({
             bookingId,
@@ -216,6 +256,14 @@ const updatePayment = async (req, res) => {
             draft.bookingId, changes.paymentType ?? draft.paymentType, res
         );
         if (!context) return;
+
+        if (!(await checkDraftBalance(
+            draft.bookingId,
+            changes.amount ?? draft.amount,
+            context,
+            res,
+            id
+        ))) return;
 
         const payment = await Payment.findOneAndUpdate(
             { _id: id, status: "Pending", updatedAt: draft.updatedAt },
