@@ -1,5 +1,5 @@
-import { getPaymentDashboard } from "../services/paymentService.js";
-import { useEffect, useState } from "react";
+import { getPaymentDashboard, getPaymentReceipt } from "../services/paymentService.js";
+import { useCallback, useEffect, useState } from "react";
 import Payments from "../payments/Payments.jsx";
 import { executePaymentAction } from "../payments/paymentActions.js";
 
@@ -11,6 +11,11 @@ function PaymentWorkspace({
   const [data, setData] = useState(null);
   const [error, setError] = useState("");
   const [retry, setRetry] = useState(0);
+
+  const loadReceipt = useCallback(
+    (bookingId) => getPaymentReceipt(bookingId, token),
+    [token]
+  );
 
   useEffect(() => {
     let active = true;
@@ -113,6 +118,7 @@ function PaymentWorkspace({
       bookings={data.bookings}
       records={data.records}
       onAction={handlePaymentAction}
+      loadReceipt={loadReceipt}
     />
   );
 }

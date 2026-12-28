@@ -65,6 +65,114 @@ function Row({ label, children }) {
     </div>
   );
 }
+function ReceiptContent({
+  bookingId,
+  loadReceipt,
+  legacyBill,
+  legacyRecords,
+  logo,
+}) {
+  const [result, setResult] = useState(null);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    if (!loadReceipt) return;
+
+    let active = true;
+
+    async function load() {
+      try {
+        const receipt = await loadReceipt(bookingId);
+
+        if (active) {
+          setResult(receipt);
+        }
+      } catch (err) {
+        if (active) {
+          setError(err.message || "Unable to load receipt.");
+        }
+      }
+    }
+
+    load();
+
+    return () => {
+      active = false;
+    };
+  }, [bookingId, loadReceipt]);
+
+  if (loadReceipt && error) {
+    return <p role="alert">{error}</p>;
+  }
+
+  if (loadReceipt && !result) {
+    return <p role="status">Loading receipt...</p>;
+  }
+
+  if (!loadReceipt && !legacyBill) {
+    return <p role="alert">Receipt unavailable.</p>;
+  }
+
+  const receipt = loadReceipt
+    ? result
+    : {
+        booking: legacyBill,
+        records: legacyRecords.filter(
+          (record) => record.bookingId === bookingId
+        ),
+        totals: {
+          rental: legacyBill.rental,
+          late: legacyBill.late,
+          billed: legacyBill.total,
+          paid: legacyBill.paid,
+          outstanding: legacyBill.due,
+        },
+      };
+
+  const { booking, records, totals } = receipt;
+
+  return (
+    <>
+      {logo}
+
+      <h3>{booking.vehicle} · {booking.customer}</h3>
+
+      <Row label="Booking">{booking.id}</Row>
+      <Row label="Rental">{money(totals.rental)}</Row>
+      <Row label="Late fee">{money(totals.late)}</Row>
+      <Row label="Total billed">{money(totals.billed)}</Row>
+
+      <h3>Payment history</h3>
+
+      {records.map((record) => (
+        <Row
+          key={record.id}
+          label={[
+            record.date,
+            record.reference,
+            record.method,
+            record.paymentType,
+            record.status,
+            record.voidReason,
+          ].filter(Boolean).join(" · ")}
+        >
+          {money(record.amount)}
+        </Row>
+      ))}
+
+      <Row label="Recorded payments">{money(totals.paid)}</Row>
+      <Row label="Balance due">{money(totals.outstanding)}</Row>
+
+      <button
+        type="button"
+        className="btn primary"
+        onClick={() => window.print()}
+      >
+        Print receipt
+      </button>
+    </>
+  );
+}
 function Popup({ title, close, children, print }) {
   const ref = useRef(null);
   useEffect(() => {
@@ -87,7 +195,7 @@ function Popup({ title, close, children, print }) {
           aria-label="Close"
           onClick={close}
         >
-          ×
+          Ã—
         </button>
       </header>
       {children}
@@ -99,6 +207,7 @@ export default function Payments({
   bookings,
   records,
   onAction,
+  loadReceipt,
   openDialog,
 }) {
   const [query, setQuery] = useState(""),
@@ -293,7 +402,7 @@ export default function Payments({
           type="search"
           aria-label="Search records"
           className="search"
-          placeholder="Search reference, booking or vehicle…"
+          placeholder="Search reference, booking or vehicleâ€¦"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
         />
@@ -338,7 +447,7 @@ export default function Payments({
                       month: "short",
                       year: "numeric",
                     })
-                  : "—"}
+                  : "â€”"}
               </strong>
               <small>{x.method}</small>
             </td>
@@ -377,47 +486,20 @@ export default function Payments({
               ? p.id
                 ? "Edit pending payment"
                 : "Record payment draft"
-              : op + " · " + (p.reference || bid)
+              : op + " Â· " + (p.reference || bid)
           }
           close={close}
           print={op === "Bill / receipt"}
         >
           {op === "Bill / receipt" ? (
-            <>
-              {logo}
-              <h3>
-                {b.vehicle} · {b.customer}
-              </h3>
-              <Row label="Rental">{money(b.rental)}</Row>
-              <Row label="Late fee">{money(b.late)}</Row>
-              <Row label="Total billed">{money(b.total)}</Row>
-              <h3>Payment history</h3>
-              {records
-                .filter((x) => x.bookingId === bid)
-                .map((x) => (
-                  <Row
-                    key={x.id}
-                    label={[
-                      x.date,
-                      x.reference,
-                      x.method,
-                      x.paymentType,
-                      x.status,
-                      x.voidReason,
-                    ]
-                      .filter(Boolean)
-                      .join(" · ")}
-                  >
-                    {money(x.amount)}
-                  </Row>
-                ))}
-              <Row label="Recorded payments">{money(b.paid)}</Row>
-              <Row label="Balance due">{money(b.due)}</Row>
-
-              <button className="btn primary" onClick={() => window.print()}>
-                Print receipt
-              </button>
-            </>
+            <ReceiptContent
+              key={bid}
+              bookingId={bid}
+              loadReceipt={loadReceipt}
+              legacyBill={b}
+              legacyRecords={records}
+              logo={logo}
+            />
           ) : op === "Details" ? (
             <>
               {[
@@ -457,7 +539,7 @@ export default function Payments({
                           )
                           .map((x) => (
                             <option key={x.id} value={x.id}>
-                              {x.id} · {x.vehicle} · {x.customer}
+                              {x.id} Â· {x.vehicle} Â· {x.customer}
                             </option>
                           ))}
                       </select>
@@ -519,7 +601,7 @@ export default function Payments({
                     </label>
                   </div>
                   <p className="sub">
-                    Available after drafts ·{" "}
+                    Available after drafts Â·{" "}
                     {money(b.due - b.reserved + (p.amount || 0))}. Only
                     confirmed payments reduce the balance.
                   </p>

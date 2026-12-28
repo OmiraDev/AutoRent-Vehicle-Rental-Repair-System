@@ -145,3 +145,69 @@ export async function getPaymentDashboard(token) {
 
   return data;
 }
+
+
+// Retrieve an authorized receipt from the backend.
+export async function getPaymentReceipt(bookingId, token) {
+    const data = await paymentRequest(
+        `/receipt/${encodeURIComponent(bookingId)}`,
+        "GET",
+        token
+    );
+
+    if (
+        data?.currency !== "LKR" ||
+        data?.unit !== "cents"
+    ) {
+        throw new Error("Unexpected receipt currency.");
+    }
+
+    if (
+        data.booking?.id !== String(bookingId) ||
+        !Array.isArray(data.records) ||
+        !data.totals
+    ) {
+        throw new Error("Invalid payment receipt response.");
+    }
+
+    const totals = data.totals;
+
+    const fields = [
+        "rental",
+        "late",
+        "billed",
+        "paid",
+        "outstanding"
+    ];
+
+    if (
+        fields.some(field =>
+            !Number.isSafeInteger(totals[field]) ||
+            totals[field] < 0
+        ) ||
+        totals.billed !== totals.rental + totals.late ||
+        totals.outstanding !== totals.billed - totals.paid
+    ) {
+        throw new Error("Invalid receipt totals.");
+    }
+
+    if (
+        data.records.some(record =>
+            record.bookingId !== String(bookingId) ||
+            !Number.isSafeInteger(record.amount) ||
+            record.amount <= 0
+        )
+    ) {
+        throw new Error("Invalid receipt payment history.");
+    }
+
+    const recordedTotal = data.records
+        .filter(record => record.status === "Recorded")
+        .reduce((sum, record) => sum + record.amount, 0);
+
+    if (recordedTotal !== totals.paid) {
+        throw new Error("Invalid receipt totals.");
+    }
+
+    return data;
+}

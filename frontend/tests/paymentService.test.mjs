@@ -238,3 +238,117 @@ test("Handle internal server error", async (t) => {
     { status: 500, message: "Internal server error" }
   );
 });
+
+import { test as receiptTest } from "node:test";
+import receiptAssert from "node:assert/strict";
+import { getPaymentReceipt as requestReceipt } from "../src/services/paymentService.js";
+
+const receiptBookingId = "507f1f77bcf86cd799439011";
+
+function receiptFixture() {
+    return {
+        currency: "LKR",
+        unit: "cents",
+        booking: { id: receiptBookingId },
+        records: [{
+            bookingId: receiptBookingId,
+            amount: 200000,
+            status: "Recorded"
+        }],
+        totals: {
+            rental: 1000000,
+            late: 50000,
+            billed: 1050000,
+            paid: 200000,
+            outstanding: 850000
+        }
+    };
+}
+
+receiptTest("Retrieve receipt using authenticated GET", async (t) => {
+    t.mock.method(globalThis, "fetch", async (url, options) => {
+        receiptAssert.equal(
+            new URL(url).pathname,
+            `/api/payments/receipt/${receiptBookingId}`
+        );
+
+        receiptAssert.equal(options.method, "GET");
+
+        receiptAssert.equal(
+            options.headers.Authorization,
+            "Bearer test-token"
+        );
+
+        return Response.json(receiptFixture());
+    });
+
+    const receipt = await requestReceipt(
+        receiptBookingId,
+        "test-token"
+    );
+
+    receiptAssert.equal(receipt.totals.outstanding, 850000);
+});
+
+receiptTest("Reject unauthenticated receipt requests", async () => {
+    await receiptAssert.rejects(
+        requestReceipt(receiptBookingId),
+        /Authentication required/
+    );
+});
+
+receiptTest("Handle receipt API permission errors", async (t) => {
+    t.mock.method(globalThis, "fetch", async () =>
+        Response.json(
+            { message: "Access denied" },
+            { status: 403 }
+        )
+    );
+
+    await receiptAssert.rejects(
+        requestReceipt(receiptBookingId, "test-token"),
+        { status: 403, message: "Access denied" }
+    );
+});
+
+receiptTest("Reject unexpected receipt currency", async (t) => {
+    t.mock.method(globalThis, "fetch", async () =>
+        Response.json({
+            ...receiptFixture(),
+            currency: "USD"
+        })
+    );
+
+    await receiptAssert.rejects(
+        requestReceipt(receiptBookingId, "test-token"),
+        /Unexpected receipt currency/
+    );
+});
+
+receiptTest("Reject inconsistent receipt totals", async (t) => {
+    const fixture = receiptFixture();
+    fixture.totals.outstanding = 1;
+
+    t.mock.method(globalThis, "fetch", async () =>
+        Response.json(fixture)
+    );
+
+    await receiptAssert.rejects(
+        requestReceipt(receiptBookingId, "test-token"),
+        /Invalid receipt totals/
+    );
+});
+
+receiptTest("Reject payment records from another booking", async (t) => {
+    const fixture = receiptFixture();
+    fixture.records[0].bookingId = "other-booking";
+
+    t.mock.method(globalThis, "fetch", async () =>
+        Response.json(fixture)
+    );
+
+    await receiptAssert.rejects(
+        requestReceipt(receiptBookingId, "test-token"),
+        /Invalid receipt payment history/
+    );
+});
