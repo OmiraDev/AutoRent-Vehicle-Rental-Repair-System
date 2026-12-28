@@ -202,6 +202,168 @@ function Popup({ title, close, children, print }) {
     </dialog>
   );
 }
+function PaymentDialog({
+  modal, op, p, bid, b, draft, bills, records, loadReceipt, logo,
+  openDialog, close, setModal, submit, error, busy,
+}) {
+  return (
+    <Popup
+      title={
+        draft
+          ? p.id
+            ? "Edit pending payment"
+            : "Record payment draft"
+          : op + " · " + (p.reference || bid)
+      }
+      close={close}
+      print={op === "Bill / receipt"}
+    >
+      {op === "Bill / receipt" ? (
+        <ReceiptContent
+          key={bid}
+          bookingId={bid}
+          loadReceipt={loadReceipt}
+          legacyBill={b}
+          legacyRecords={records}
+          logo={logo}
+        />
+      ) : op === "Details" ? (
+        <>
+          {[
+            b.vehicle,
+            b.customer,
+            p.paymentType,
+            p.method,
+            p.date,
+            money(p.amount),
+            p.status,
+            p.voidReason,
+          ]
+            .filter(Boolean)
+            .map((v, i) => (
+              <p key={i}>{v}</p>
+            ))}
+        </>
+      ) : (
+        <form onSubmit={submit}>
+          {draft ? (
+            <>
+              <div className="form-grid">
+                <label className="field wide">
+                  Booking
+                  <select
+                    disabled={!!p.id}
+                    value={bid}
+                    onChange={(e) =>
+                      setModal({ ...modal, bid: e.target.value })
+                    }
+                  >
+                    {bills
+                      .filter(
+                        (x) =>
+                          x.due > (openDialog ? 0 : x.reserved) ||
+                          x.id === bid,
+                      )
+                      .map((x) => (
+                        <option key={x.id} value={x.id}>
+                          {x.id} · {x.vehicle} · {x.customer}
+                        </option>
+                      ))}
+                  </select>
+                </label>
+                <label className="field">
+                  Payment type
+                  <select
+                    key={bid}
+                    name="paymentType"
+                    defaultValue={
+                      p.paymentType ||
+                      (b.rentalStatus === "Completed" ? "Final" : "Advance")
+                    }
+                  >
+                    <option>Advance</option>
+                    <option disabled={b.rentalStatus !== "Completed"}>Final</option>
+                  </select>
+                </label>
+                <label className="field">
+                  Amount (LKR)
+                  <input
+                    name="amount"
+                    type="number"
+                    step="0.01"
+                    min="0.01"
+                    required
+                    defaultValue={p.amount / 100 || ""}
+                  />
+                </label>
+                <label className="field">
+                  Method
+                  <select name="method" defaultValue={p.method}>
+                    <option>Cash</option>
+                    <option>Card</option>
+                    <option>Bank Transfer</option>
+                  </select>
+                </label>
+                <label className="field">
+                  Reference
+                  <input
+                    name="reference"
+                    required
+                    defaultValue={p.reference}
+                  />
+                </label>
+                <p className="field wide sub">
+                  Payment date is assigned automatically on confirmation.
+                </p>
+              </div>
+              <p className="sub">
+                Available after drafts ·{" "}
+                {money(b.due - b.reserved + (p.amount || 0))}. Only
+                confirmed payments reduce the balance.
+              </p>
+            </>
+          ) : (
+            <>
+              <p>
+                {op} {money(p.amount)} for {p.bookingId}?
+              </p>
+              {op === "Void" && (
+                <label className="field">
+                  Void reason
+                  <input
+                    name="voidReason"
+                    required
+                    minLength={5}
+                    maxLength={500}
+                  />
+                </label>
+              )}
+            </>
+          )}
+          {error && (
+            <p role="alert" className="error">
+              {error}
+            </p>
+          )}
+          <div className="modal-actions">
+            <button type="button" className="btn" onClick={close}>
+              Cancel
+            </button>
+            <button
+              disabled={busy}
+              className={
+                "btn " +
+                (["Void", "Delete"].includes(op) ? "danger" : "primary")
+              }
+            >
+              {draft ? "Save pending payment" : op + " payment"}
+            </button>
+          </div>
+        </form>
+      )}
+    </Popup>
+  );
+}
 export default function Payments({
   role,
   bookings,
@@ -480,161 +642,24 @@ export default function Payments({
     <div className="ar-pay">
       {content}
       {modal && (
-        <Popup
-          title={
-            draft
-              ? p.id
-                ? "Edit pending payment"
-                : "Record payment draft"
-              : op + " · " + (p.reference || bid)
-          }
+        <PaymentDialog
+          modal={modal}
+          op={op}
+          p={p}
+          bid={bid}
+          b={b}
+          draft={draft}
+          bills={bills}
+          records={records}
+          loadReceipt={loadReceipt}
+          logo={logo}
+          openDialog={openDialog}
           close={close}
-          print={op === "Bill / receipt"}
-        >
-          {op === "Bill / receipt" ? (
-            <ReceiptContent
-              key={bid}
-              bookingId={bid}
-              loadReceipt={loadReceipt}
-              legacyBill={b}
-              legacyRecords={records}
-              logo={logo}
-            />
-          ) : op === "Details" ? (
-            <>
-              {[
-                b.vehicle,
-                b.customer,
-                p.paymentType,
-                p.method,
-                p.date,
-                money(p.amount),
-                p.status,
-                p.voidReason,
-              ]
-                .filter(Boolean)
-                .map((v, i) => (
-                  <p key={i}>{v}</p>
-                ))}
-            </>
-          ) : (
-            <form onSubmit={submit}>
-              {draft ? (
-                <>
-                  <div className="form-grid">
-                    <label className="field wide">
-                      Booking
-                      <select
-                        disabled={!!p.id}
-                        value={bid}
-                        onChange={(e) =>
-                          setModal({ ...modal, bid: e.target.value })
-                        }
-                      >
-                        {bills
-                          .filter(
-                            (x) =>
-                              x.due > (openDialog ? 0 : x.reserved) ||
-                              x.id === bid,
-                          )
-                          .map((x) => (
-                            <option key={x.id} value={x.id}>
-                              {x.id} · {x.vehicle} · {x.customer}
-                            </option>
-                          ))}
-                      </select>
-                    </label>
-                    <label className="field">
-                      Payment type
-                      <select
-                        key={bid}
-                        name="paymentType"
-                        defaultValue={
-                          p.paymentType ||
-                          (b.rentalStatus === "Completed" ? "Final" : "Advance")
-                        }
-                      >
-                        <option>Advance</option>
-                        <option disabled={b.rentalStatus !== "Completed"}>Final</option>
-                      </select>
-                    </label>
-                    <label className="field">
-                      Amount (LKR)
-                      <input
-                        name="amount"
-                        type="number"
-                        step="0.01"
-                        min="0.01"
-                        required
-                        defaultValue={p.amount / 100 || ""}
-                      />
-                    </label>
-                    <label className="field">
-                      Method
-                      <select name="method" defaultValue={p.method}>
-                        <option>Cash</option>
-                        <option>Card</option>
-                        <option>Bank Transfer</option>
-                      </select>
-                    </label>
-                    <label className="field">
-                      Reference
-                      <input
-                        name="reference"
-                        required
-                        defaultValue={p.reference}
-                      />
-                    </label>
-                    <p className="field wide sub">
-                      Payment date is assigned automatically on confirmation.
-                    </p>
-                  </div>
-                  <p className="sub">
-                    Available after drafts ·{" "}
-                    {money(b.due - b.reserved + (p.amount || 0))}. Only
-                    confirmed payments reduce the balance.
-                  </p>
-                </>
-              ) : (
-                <>
-                  <p>
-                    {op} {money(p.amount)} for {p.bookingId}?
-                  </p>
-                  {op === "Void" && (
-                    <label className="field">
-                      Void reason
-                      <input
-                        name="voidReason"
-                        required
-                        minLength={5}
-                        maxLength={500}
-                      />
-                    </label>
-                  )}
-                </>
-              )}
-              {error && (
-                <p role="alert" className="error">
-                  {error}
-                </p>
-              )}
-              <div className="modal-actions">
-                <button type="button" className="btn" onClick={close}>
-                  Cancel
-                </button>
-                <button
-                  disabled={busy}
-                  className={
-                    "btn " +
-                    (["Void", "Delete"].includes(op) ? "danger" : "primary")
-                  }
-                >
-                  {draft ? "Save pending payment" : op + " payment"}
-                </button>
-              </div>
-            </form>
-          )}
-        </Popup>
+          setModal={setModal}
+          submit={submit}
+          error={error}
+          busy={busy}
+        />
       )}
     </div>
   );
