@@ -25,7 +25,32 @@ const MaintenanceDashboard = () => {
   };
 
   useEffect(() => {
-    fetchMaintenance();
+    let ignore = false;
+
+    const loadMaintenance = async () => {
+      try {
+        const data = await getAllMaintenance();
+
+        if (!ignore) {
+          setRecords(Array.isArray(data) ? data : []);
+          setError("");
+        }
+      } catch (err) {
+        if (!ignore) {
+          setError(err.message || "Failed to load maintenance records");
+        }
+      } finally {
+        if (!ignore) {
+          setLoading(false);
+        }
+      }
+    };
+
+    loadMaintenance();
+
+    return () => {
+      ignore = true;
+    };
   }, []);
 
   const stats = [
@@ -53,6 +78,7 @@ const MaintenanceDashboard = () => {
 
   const filteredRecords = records.filter((record) => {
     const vehicle = String(record.vehicleId?._id || record.vehicleId || "");
+
     const matchesSearch =
       vehicle.toLowerCase().includes(search.toLowerCase()) ||
       record.type?.toLowerCase().includes(search.toLowerCase());
@@ -227,7 +253,10 @@ const MaintenanceDashboard = () => {
               <tbody>
                 {filteredRecords.length === 0 ? (
                   <tr>
-                    <td colSpan="6" style={{ padding: "20px", textAlign: "center" }}>
+                    <td
+                      colSpan="6"
+                      style={{ padding: "20px", textAlign: "center" }}
+                    >
                       No maintenance records found.
                     </td>
                   </tr>
