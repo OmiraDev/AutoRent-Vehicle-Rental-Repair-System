@@ -110,3 +110,42 @@ test("Reject invalid payment operation", async (t) => {
 
   assert.equal(mock.mock.callCount(), 0);
 });
+
+test("Record action excludes client-controlled payment date and status", async (t) => {
+  const mock = mockRequest(t);
+
+  await executePaymentAction("Record", null, {
+    ...payment,
+    paymentDate: "2026-12-25",
+    date: "2026-12-25",
+    status: "Recorded"
+  }, token);
+
+  const body = JSON.parse(
+    mock.mock.calls[0].arguments[1].body
+  );
+
+  assert.deepEqual(body, payment);
+});
+
+test("Edit action excludes client-controlled payment date and status", async (t) => {
+  const mock = mockRequest(t);
+
+  await executePaymentAction("Edit", id, {
+    ...payment,
+    paymentDate: "2026-12-25",
+    date: "2026-12-25",
+    status: "Recorded"
+  }, token);
+
+  const body = JSON.parse(
+    mock.mock.calls[0].arguments[1].body
+  );
+
+  assert.deepEqual(body, {
+    amount: payment.amount,
+    paymentType: payment.paymentType,
+    method: payment.method,
+    reference: payment.reference
+  });
+});

@@ -185,7 +185,7 @@ function Popup({ title, close, children, print }) {
       ref={ref}
       aria-label={title}
       className={"modal-card " + (print ? "printBill" : "")}
-      onCancel={close}
+      onCancel={(event) => { event.preventDefault(); close(); }}
     >
       <header className="modal-head">
         <h2>{title}</h2>
@@ -585,20 +585,9 @@ export default function Payments({
                         defaultValue={p.reference}
                       />
                     </label>
-                    <label className="field wide">
-                      Payment date
-                      <input
-                        name="date"
-                        type="date"
-                        required
-                        defaultValue={
-                          p.date ||
-                          new Date().toLocaleDateString("sv-SE", {
-                            timeZone: "Asia/Colombo",
-                          })
-                        }
-                      />
-                    </label>
+                    <p className="field wide sub">
+                      Payment date is assigned automatically on confirmation.
+                    </p>
                   </div>
                   <p className="sub">
                     Available after drafts Â·{" "}
