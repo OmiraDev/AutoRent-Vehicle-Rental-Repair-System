@@ -1,45 +1,87 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import AddMaintenance from "./AddMaintenance";
+import { getAllMaintenance } from "../../services/maintenanceService";
 
 const MaintenanceDashboard = () => {
   const [showForm, setShowForm] = useState(false);
+  const [records, setRecords] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState("All");
+
+  const fetchMaintenance = async () => {
+    try {
+      setLoading(true);
+      setError("");
+
+      const data = await getAllMaintenance();
+      setRecords(Array.isArray(data) ? data : []);
+    } catch (err) {
+      setError(err.message || "Failed to load maintenance records");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchMaintenance();
+  }, []);
 
   const stats = [
-    { title: "Total Repairs", value: 24, icon: "🔧" },
-    { title: "Scheduled", value: 8, icon: "📅" },
-    { title: "In Progress", value: 6, icon: "⚙️" },
-    { title: "Completed", value: 10, icon: "✅" },
+    {
+      title: "Total Repairs",
+      value: records.length,
+      icon: "🔧",
+    },
+    {
+      title: "Scheduled",
+      value: records.filter((r) => r.status === "Scheduled").length,
+      icon: "📅",
+    },
+    {
+      title: "In Progress",
+      value: records.filter((r) => r.status === "In Progress").length,
+      icon: "⚙️",
+    },
+    {
+      title: "Completed",
+      value: records.filter((r) => r.status === "Completed").length,
+      icon: "✅",
+    },
   ];
 
-  const records = [
-    {
-      vehicle: "VH001",
-      type: "Engine Repair",
-      start: "2026-12-20",
-      end: "2026-12-23",
-      cost: "25,000",
-      status: "In Progress",
-    },
-    {
-      vehicle: "VH002",
-      type: "Oil Change",
-      start: "2026-12-22",
-      end: "2026-12-22",
-      cost: "8,500",
-      status: "Scheduled",
-    },
-    {
-      vehicle: "VH003",
-      type: "Brake Repair",
-      start: "2026-12-15",
-      end: "2026-12-18",
-      cost: "15,000",
-      status: "Completed",
-    },
-  ];
+  const filteredRecords = records.filter((record) => {
+    const vehicle = String(record.vehicleId?._id || record.vehicleId || "");
+    const matchesSearch =
+      vehicle.toLowerCase().includes(search.toLowerCase()) ||
+      record.type?.toLowerCase().includes(search.toLowerCase());
+
+    const matchesStatus =
+      statusFilter === "All" || record.status === statusFilter;
+
+    return matchesSearch && matchesStatus;
+  });
+
+  const formatDate = (date) => {
+    if (!date) return "-";
+
+    return new Date(date).toLocaleDateString();
+  };
+
+  const formatCost = (cost) => {
+    return Number(cost || 0).toLocaleString("en-LK");
+  };
 
   if (showForm) {
-    return <AddMaintenance onBack={() => setShowForm(false)} />;
+    return (
+      <AddMaintenance
+        onBack={() => {
+          setShowForm(false);
+          fetchMaintenance();
+        }}
+      />
+    );
   }
 
   return (
@@ -86,7 +128,9 @@ const MaintenanceDashboard = () => {
               boxShadow: "0 2px 10px rgba(0,0,0,0.06)",
             }}
           >
-            <h2>{item.icon} {item.value}</h2>
+            <h2>
+              {item.icon} {item.value}
+            </h2>
             <p style={{ color: "#64748b" }}>{item.title}</p>
           </div>
         ))}
@@ -101,45 +145,113 @@ const MaintenanceDashboard = () => {
           boxShadow: "0 2px 10px rgba(0,0,0,0.06)",
         }}
       >
-        <h2 style={{ color: "#172554" }}>Recent Maintenance Records</h2>
+        <h2 style={{ color: "#172554" }}>Maintenance Records</h2>
 
-        <div style={{ overflowX: "auto" }}>
-          <table
+        <div
+          style={{
+            display: "flex",
+            gap: "12px",
+            marginTop: "20px",
+            marginBottom: "20px",
+            flexWrap: "wrap",
+          }}
+        >
+          <input
+            type="text"
+            placeholder="Search vehicle ID or maintenance type..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
             style={{
-              width: "100%",
-              borderCollapse: "collapse",
-              marginTop: "20px",
-              textAlign: "left",
+              padding: "10px",
+              border: "1px solid #cbd5e1",
+              borderRadius: "6px",
+              flex: "1",
+              minWidth: "200px",
+            }}
+          />
+
+          <select
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value)}
+            style={{
+              padding: "10px",
+              border: "1px solid #cbd5e1",
+              borderRadius: "6px",
             }}
           >
-            <thead>
-              <tr style={{ background: "#eef2ff" }}>
-                <th style={{ padding: "15px" }}>Vehicle ID</th>
-                <th>Maintenance Type</th>
-                <th>Start Date</th>
-                <th>End Date</th>
-                <th>Cost (LKR)</th>
-                <th>Status</th>
-              </tr>
-            </thead>
+            <option value="All">All Statuses</option>
+            <option value="Scheduled">Scheduled</option>
+            <option value="In Progress">In Progress</option>
+            <option value="Completed">Completed</option>
+            <option value="Cancelled">Cancelled</option>
+          </select>
 
-            <tbody>
-              {records.map((record) => (
-                <tr
-                  key={record.vehicle}
-                  style={{ borderBottom: "1px solid #e2e8f0" }}
-                >
-                  <td style={{ padding: "15px" }}>{record.vehicle}</td>
-                  <td>{record.type}</td>
-                  <td>{record.start}</td>
-                  <td>{record.end}</td>
-                  <td>{record.cost}</td>
-                  <td>{record.status}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <button
+            onClick={fetchMaintenance}
+            style={{
+              padding: "10px 16px",
+              background: "#e2e8f0",
+              border: "none",
+              borderRadius: "6px",
+              cursor: "pointer",
+            }}
+          >
+            Refresh
+          </button>
         </div>
+
+        {loading ? (
+          <p>Loading maintenance records...</p>
+        ) : error ? (
+          <p style={{ color: "red" }}>{error}</p>
+        ) : (
+          <div style={{ overflowX: "auto" }}>
+            <table
+              style={{
+                width: "100%",
+                borderCollapse: "collapse",
+                textAlign: "left",
+              }}
+            >
+              <thead>
+                <tr style={{ background: "#eef2ff" }}>
+                  <th style={{ padding: "15px" }}>Vehicle ID</th>
+                  <th>Maintenance Type</th>
+                  <th>Start Date</th>
+                  <th>End Date</th>
+                  <th>Cost (LKR)</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+
+              <tbody>
+                {filteredRecords.length === 0 ? (
+                  <tr>
+                    <td colSpan="6" style={{ padding: "20px", textAlign: "center" }}>
+                      No maintenance records found.
+                    </td>
+                  </tr>
+                ) : (
+                  filteredRecords.map((record) => (
+                    <tr
+                      key={record._id}
+                      style={{ borderBottom: "1px solid #e2e8f0" }}
+                    >
+                      <td style={{ padding: "15px" }}>
+                        {record.vehicleId?._id || record.vehicleId}
+                      </td>
+                      <td>{record.type}</td>
+                      <td>{formatDate(record.startDate)}</td>
+                      <td>{formatDate(record.endDate)}</td>
+                      <td>{formatCost(record.cost)}</td>
+                      <td>{record.status}</td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        )}
       </div>
     </div>
   );
