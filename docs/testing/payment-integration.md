@@ -1,5 +1,60 @@
 # Payment Management - Testing Evidence
 
+## Current Verification - 2026-12-28
+
+- Full audit and successful CI baseline: ef74a8e
+- UI complexity refactor and local frontend verification: e1ad963
+
+| Verification | Result |
+|---|---|
+| Backend automated tests | 146/146 passed |
+| Backend test suites | 14/14 passed |
+| Frontend automated tests | 77/77 passed |
+| Browser fixture checks | 12/12 passed |
+| MongoDB integration checks | 16/16 passed |
+| Payment backend line coverage | 91.87% |
+| Payment backend branch coverage | 86.26% |
+| Payment backend function coverage | 100% |
+| Frontend lint | Passed |
+| Payment component build | Passed |
+| Static complexity check | Passed after refactoring |
+
+The backend totals include shared module tests.
+Browser tests use controlled API fixtures.
+MongoDB integration tests use isolated test data and identities.
+
+The full local audit at ef74a8e recorded 18 passed checks,
+zero failed checks and two review items.
+
+The UI complexity review item was subsequently resolved
+at e1ad963 and verified through frontend regression tests,
+browser checks, lint and component compilation.
+
+Backend development dependency findings remain documented
+for team review. No forced dependency change was applied.
+
+Verified GitHub Actions runs at ef74a8e:
+
+- Push CI #118:
+  https://github.com/OmiraDev/AutoRent-Vehicle-Rental-Repair-System/actions/runs/52286573468
+
+- Pull request CI #119:
+  https://github.com/OmiraDev/AutoRent-Vehicle-Rental-Repair-System/actions/runs/52286580069
+
+Both runs completed successfully.
+
+The workflow uploaded the payment-verification-evidence artifact.
+
+CI verification of the later refactor must be checked
+after it is pushed.
+
+Shared JWT authentication, application routing, currency
+agreement, WebSockets, production deployment, integrated
+system testing and final assessment submissions remain pending.
+
+Earlier verification records below are historical evidence.
+See docs/testing/payment-final-verification.md for details.
+
 Member: 05
 Branch: feature/payment-management
 Tested commit: fbf3e4d
@@ -51,7 +106,7 @@ No real payment charges were processed.
 Mongoose reports a deprecation warning for the existing
 findOneAndUpdate new option. Tests passed despite this warning.
 
-## Latest Verification - 2026-12-28
+## Earlier Verification - 2026-12-28
 
 Backend test commit: 38465f0
 
@@ -106,7 +161,7 @@ Commit e40ece5:
 Both workflows passed, including Docker smoke tests
 and automated MongoDB integration tests.
 
-CI verification of commit 38465f0 is pending publication.
+At the time of this historical entry, CI publication was pending. See the current verification section for newer successful runs.
 
 ### Dependency Security Audit
 
