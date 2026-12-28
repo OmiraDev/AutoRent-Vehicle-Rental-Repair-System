@@ -479,3 +479,37 @@ test("Receipt retains pending and voided history without counting it as paid", a
   assert.equal(result.records.length, 3);
   assert.equal(result.totals.paid, 200000);
 });
+
+const sharedValidationCases = [
+  ["Reject null dashboard payment record", data => {
+    data.records.push(null);
+  }, /Invalid dashboard payment records/],
+  ["Reject invalid dashboard payment method", data => {
+    data.records[0].method = "Unknown";
+  }, /Invalid dashboard payment records/],
+  ["Reject invalid dashboard payment type", data => {
+    data.records[0].paymentType = "Unknown";
+  }, /Invalid dashboard payment records/],
+  ["Reject invalid dashboard payment status", data => {
+    data.records[0].status = "Unknown";
+  }, /Invalid dashboard payment records/],
+  ["Reject missing dashboard payment reference", data => {
+    data.records[0].reference = "";
+  }, /Invalid dashboard payment records/],
+  ["Reject unsafe accumulated pending amounts", data => {
+    data.records[0].status = "Pending";
+    data.records[0].amount = Number.MAX_SAFE_INTEGER;
+    data.records.push({
+      ...data.records[0], id: "extra", reference: "EXTRA", amount: 1
+    });
+  }, /Invalid dashboard payment totals/]
+];
+
+for (const [name, mutate, expected] of sharedValidationCases) {
+  test(name, async (t) => {
+    const fixture = dashboardFixture();
+    mutate(fixture);
+    mockApi(t, 200, fixture);
+    await assert.rejects(getPaymentDashboard(token), expected);
+  });
+}
