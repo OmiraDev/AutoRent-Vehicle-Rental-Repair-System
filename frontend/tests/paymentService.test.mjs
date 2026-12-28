@@ -352,3 +352,64 @@ receiptTest("Reject payment records from another booking", async (t) => {
         /Invalid receipt payment history/
     );
 });
+
+import { getPaymentDashboard } from "../src/services/paymentService.js";
+
+function dashboardFixture() {
+  return {
+    currency: "LKR",
+    unit: "cents",
+    bookings: [{
+      id: bookingId,
+      rental: 2500000,
+      late: 100000,
+      status: "Approved",
+      rentalStatus: "Completed"
+    }],
+    records: [{
+      ...payload,
+      id: paymentId,
+      status: "Recorded",
+      date: "2026-12-28T10:00:00.000Z"
+    }]
+  };
+}
+
+test("Retrieve valid payment dashboard", async (t) => {
+  const fixture = dashboardFixture();
+  const mock = mockApi(t, 200, fixture);
+  assert.deepEqual(await getPaymentDashboard(token), fixture);
+  assert.equal(mock.mock.calls[0].arguments[0], base + "/dashboard");
+  assert.equal(mock.mock.calls[0].arguments[1].headers.Authorization, "Bearer " + token);
+});
+
+test("Accept empty payment dashboard", async (t) => {
+  const fixture = {
+    currency: "LKR",
+    unit: "cents",
+    bookings: [],
+    records: []
+  };
+  mockApi(t, 200, fixture);
+  assert.deepEqual(await getPaymentDashboard(token), fixture);
+});
+
+const invalidDashboardCases = [
+  ["Reject incorrect dashboard currency unit", data => { data.unit = "rupees"; }, /Unexpected payment currency/],
+  ["Reject fractional booking charges", data => { data.bookings[0].rental = 10.5; }, /Invalid dashboard booking charges/],
+  ["Reject duplicate booking IDs", data => { data.bookings.push({ ...data.bookings[0] }); }, /Invalid dashboard booking charges/],
+  ["Reject records with an unknown booking", data => { data.records[0].bookingId = "unknown"; }, /Invalid dashboard payment records/],
+  ["Reject zero payment amounts", data => { data.records[0].amount = 0; }, /Invalid dashboard payment records/],
+  ["Reject duplicate payment record IDs", data => { data.records.push({ ...data.records[0] }); }, /Invalid dashboard payment records/],
+  ["Reject recorded payment exceeding bill", data => { data.records[0].amount = 2600001; }, /Recorded payments exceed the booking bill/],
+  ["Reject invalid dashboard payment date", data => { data.records[0].date = "invalid"; }, /Invalid dashboard payment records/]
+];
+
+for (const [name, mutate, error] of invalidDashboardCases) {
+  test(name, async (t) => {
+    const fixture = dashboardFixture();
+    mutate(fixture);
+    mockApi(t, 200, fixture);
+    await assert.rejects(getPaymentDashboard(token), error);
+  });
+}

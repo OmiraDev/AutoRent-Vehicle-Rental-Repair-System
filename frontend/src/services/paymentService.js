@@ -123,24 +123,71 @@ export async function getPaymentBalance(bookingId, token) {
 
 // Retrieve payment dashboard data from Express API
 export async function getPaymentDashboard(token) {
-  const data = await paymentRequest(
-    "/dashboard",
-    "GET",
-    token
-  );
+  const data = await paymentRequest("/dashboard", "GET", token);
 
-  if (
-    data.currency !== "LKR" ||
-    data.unit !== "cents"
-  ) {
+  if (data?.currency !== "LKR" || data?.unit !== "cents") {
     throw new Error("Unexpected payment currency.");
   }
 
-  if (
-    !Array.isArray(data.bookings) ||
-    !Array.isArray(data.records)
-  ) {
+  if (!Array.isArray(data.bookings) || !Array.isArray(data.records)) {
     throw new Error("Invalid payment dashboard response.");
+  }
+
+  const isId = value =>
+    typeof value === "string" && value.trim().length > 0;
+
+  const bills = new Map();
+  let totalBilled = 0;
+
+  for (const booking of data.bookings) {
+    if (!booking || !isId(booking.id) || bills.has(booking.id) ||
+        !Number.isSafeInteger(booking.rental) || booking.rental < 0 ||
+        !Number.isSafeInteger(booking.late) || booking.late < 0) {
+      throw new Error("Invalid dashboard booking charges.");
+    }
+
+    const total = booking.rental + booking.late;
+    totalBilled += total;
+
+    if (!Number.isSafeInteger(total) || !Number.isSafeInteger(totalBilled)) {
+      throw new Error("Invalid dashboard booking charges.");
+    }
+
+    bills.set(booking.id, { total, paid: 0, pending: 0 });
+  }
+
+  const recordIds = new Set();
+
+  for (const record of data.records) {
+    if (!record || !isId(record.id) || recordIds.has(record.id) ||
+        !bills.has(record.bookingId) || !isId(record.reference) ||
+        !Number.isSafeInteger(record.amount) || record.amount <= 0 ||
+        !["Pending", "Recorded", "Voided"].includes(record.status) ||
+        !["Advance", "Final"].includes(record.paymentType) ||
+        !["Cash", "Card", "Bank Transfer"].includes(record.method) ||
+        (record.date != null &&
+          (typeof record.date !== "string" ||
+           !Number.isFinite(Date.parse(record.date))))) {
+      throw new Error("Invalid dashboard payment records.");
+    }
+
+    recordIds.add(record.id);
+    const bill = bills.get(record.bookingId);
+
+    if (record.status === "Recorded") {
+      bill.paid += record.amount;
+    } else if (record.status === "Pending") {
+      bill.pending += record.amount;
+    }
+
+    if (!Number.isSafeInteger(bill.paid) ||
+        !Number.isSafeInteger(bill.pending)) {
+      throw new Error("Invalid dashboard payment totals.");
+    }
+
+    if (bill.paid > bill.total) {
+      throw new Error("Recorded payments exceed the booking bill.");
+    }
   }
 
   return data;
