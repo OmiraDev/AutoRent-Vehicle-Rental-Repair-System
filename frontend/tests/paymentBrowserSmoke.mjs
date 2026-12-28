@@ -71,16 +71,20 @@ createRoot(document.getElementById("root")).render(
 
   await server.listen();
 
-  try {
-    browser = await chromium.launch({
-      channel: "chrome",
-      headless: true
-    });
-  } catch {
-    browser = await chromium.launch({
-      channel: "msedge",
-      headless: true
-    });
+  if (process.env.PAYMENT_BROWSER_USE_BUNDLED === "1") {
+    browser = await chromium.launch({ headless: true });
+  } else {
+    try {
+      browser = await chromium.launch({
+        channel: "chrome",
+        headless: true
+      });
+    } catch {
+      browser = await chromium.launch({
+        channel: "msedge",
+        headless: true
+      });
+    }
   }
 
   const page = await browser.newPage();
