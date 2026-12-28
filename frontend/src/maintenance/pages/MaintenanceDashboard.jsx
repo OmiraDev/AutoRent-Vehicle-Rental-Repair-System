@@ -1,9 +1,11 @@
 import { useEffect, useState } from "react";
 import AddMaintenance from "./AddMaintenance";
+import EditMaintenance from "./EditMaintenance";
 import { getAllMaintenance } from "../../services/maintenanceService";
 
 const MaintenanceDashboard = () => {
   const [showForm, setShowForm] = useState(false);
+  const [editingRecord, setEditingRecord] = useState(null);
   const [records, setRecords] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -77,7 +79,12 @@ const MaintenanceDashboard = () => {
   ];
 
   const filteredRecords = records.filter((record) => {
-    const vehicle = String(record.vehicleId?._id || record.vehicleId || "");
+    const vehicle = String(
+      record.vehicleId?.registrationNumber ||
+      record.vehicleId?._id ||
+      record.vehicleId ||
+      ""
+    );
 
     const matchesSearch =
       vehicle.toLowerCase().includes(search.toLowerCase()) ||
@@ -91,7 +98,6 @@ const MaintenanceDashboard = () => {
 
   const formatDate = (date) => {
     if (!date) return "-";
-
     return new Date(date).toLocaleDateString();
   };
 
@@ -105,6 +111,19 @@ const MaintenanceDashboard = () => {
         onBack={() => {
           setShowForm(false);
           fetchMaintenance();
+        }}
+      />
+    );
+  }
+
+  if (editingRecord) {
+    return (
+      <EditMaintenance
+        maintenanceRecord={editingRecord}
+        onBack={() => setEditingRecord(null)}
+        onUpdate={async () => {
+          setEditingRecord(null);
+          await fetchMaintenance();
         }}
       />
     );
@@ -247,6 +266,7 @@ const MaintenanceDashboard = () => {
                   <th>End Date</th>
                   <th>Cost (LKR)</th>
                   <th>Status</th>
+                  <th>Actions</th>
                 </tr>
               </thead>
 
@@ -254,7 +274,7 @@ const MaintenanceDashboard = () => {
                 {filteredRecords.length === 0 ? (
                   <tr>
                     <td
-                      colSpan="6"
+                      colSpan="7"
                       style={{ padding: "20px", textAlign: "center" }}
                     >
                       No maintenance records found.
@@ -267,13 +287,44 @@ const MaintenanceDashboard = () => {
                       style={{ borderBottom: "1px solid #e2e8f0" }}
                     >
                       <td style={{ padding: "15px" }}>
-                        {record.vehicleId?._id || record.vehicleId}
+                        {record.vehicleId?.registrationNumber ||
+                          record.vehicleId?._id ||
+                          record.vehicleId}
                       </td>
+
                       <td>{record.type}</td>
                       <td>{formatDate(record.startDate)}</td>
                       <td>{formatDate(record.endDate)}</td>
                       <td>{formatCost(record.cost)}</td>
                       <td>{record.status}</td>
+
+                      <td>
+                        <button
+                          onClick={() => setEditingRecord(record)}
+                          disabled={
+                            record.status === "Completed" ||
+                            record.status === "Cancelled"
+                          }
+                          style={{
+                            padding: "7px 13px",
+                            background:
+                              record.status === "Completed" ||
+                              record.status === "Cancelled"
+                                ? "#cbd5e1"
+                                : "#2563eb",
+                            color: "white",
+                            border: "none",
+                            borderRadius: "5px",
+                            cursor:
+                              record.status === "Completed" ||
+                              record.status === "Cancelled"
+                                ? "not-allowed"
+                                : "pointer",
+                          }}
+                        >
+                          Edit
+                        </button>
+                      </td>
                     </tr>
                   ))
                 )}
