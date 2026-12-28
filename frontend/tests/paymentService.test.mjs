@@ -249,11 +249,20 @@ function receiptFixture() {
     return {
         currency: "LKR",
         unit: "cents",
-        booking: { id: receiptBookingId },
+        booking: {
+            id: receiptBookingId,
+            rental: 1000000,
+            late: 50000
+        },
         records: [{
+            id: paymentId,
             bookingId: receiptBookingId,
             amount: 200000,
-            status: "Recorded"
+            status: "Recorded",
+            paymentType: "Advance",
+            method: "Cash",
+            reference: "RECEIPT-001",
+            date: "2026-12-28T10:00:00.000Z"
         }],
         totals: {
             rental: 1000000,
@@ -413,3 +422,60 @@ for (const [name, mutate, error] of invalidDashboardCases) {
     await assert.rejects(getPaymentDashboard(token), error);
   });
 }
+
+const invalidReceiptCases = [
+  ["Reject duplicate receipt record IDs", data => {
+    data.records.push({ ...data.records[0] });
+    data.totals.paid = 400000;
+    data.totals.outstanding = 650000;
+  }, /Invalid receipt payment history/],
+  ["Reject invalid receipt payment status", data => {
+    data.records[0].status = "Unknown";
+    data.totals.paid = 0;
+    data.totals.outstanding = data.totals.billed;
+  }, /Invalid receipt payment history/],
+  ["Reject inconsistent receipt booking charges", data => {
+    data.booking.rental += 100;
+  }, /Invalid receipt totals/],
+  ["Reject invalid receipt payment method", data => {
+    data.records[0].method = "Unknown";
+  }, /Invalid receipt payment history/],
+  ["Reject invalid receipt payment type", data => {
+    data.records[0].paymentType = "Unknown";
+  }, /Invalid receipt payment history/],
+  ["Reject missing receipt reference", data => {
+    data.records[0].reference = "";
+  }, /Invalid receipt payment history/],
+  ["Reject invalid receipt payment date", data => {
+    data.records[0].date = "invalid";
+  }, /Invalid receipt payment history/],
+  ["Reject null receipt record", data => {
+    data.records.push(null);
+  }, /Invalid receipt payment history/]
+];
+
+for (const [name, mutate, expected] of invalidReceiptCases) {
+  test(name, async (t) => {
+    const fixture = receiptFixture();
+    mutate(fixture);
+    mockApi(t, 200, fixture);
+    await assert.rejects(
+      requestReceipt(receiptBookingId, token),
+      expected
+    );
+  });
+}
+
+test("Receipt retains pending and voided history without counting it as paid", async (t) => {
+  const fixture = receiptFixture();
+  fixture.records.push(
+    { ...fixture.records[0], id: "pending", reference: "PENDING-001", status: "Pending" },
+    { ...fixture.records[0], id: "voided", reference: "VOIDED-001", status: "Voided" }
+  );
+  mockApi(t, 200, fixture);
+
+  const result = await requestReceipt(receiptBookingId, token);
+
+  assert.equal(result.records.length, 3);
+  assert.equal(result.totals.paid, 200000);
+});

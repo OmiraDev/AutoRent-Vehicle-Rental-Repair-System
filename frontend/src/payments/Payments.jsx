@@ -195,7 +195,7 @@ function Popup({ title, close, children, print }) {
           aria-label="Close"
           onClick={close}
         >
-          Ã—
+          ×
         </button>
       </header>
       {children}
@@ -402,7 +402,7 @@ export default function Payments({
           type="search"
           aria-label="Search records"
           className="search"
-          placeholder="Search reference, booking or vehicleâ€¦"
+          placeholder="Search reference, booking or vehicle…"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
         />
@@ -447,7 +447,7 @@ export default function Payments({
                       month: "short",
                       year: "numeric",
                     })
-                  : "â€”"}
+                  : "—"}
               </strong>
               <small>{x.method}</small>
             </td>
@@ -486,7 +486,7 @@ export default function Payments({
               ? p.id
                 ? "Edit pending payment"
                 : "Record payment draft"
-              : op + " Â· " + (p.reference || bid)
+              : op + " · " + (p.reference || bid)
           }
           close={close}
           print={op === "Bill / receipt"}
@@ -539,7 +539,7 @@ export default function Payments({
                           )
                           .map((x) => (
                             <option key={x.id} value={x.id}>
-                              {x.id} Â· {x.vehicle} Â· {x.customer}
+                              {x.id} · {x.vehicle} · {x.customer}
                             </option>
                           ))}
                       </select>
@@ -590,7 +590,7 @@ export default function Payments({
                     </p>
                   </div>
                   <p className="sub">
-                    Available after drafts Â·{" "}
+                    Available after drafts ·{" "}
                     {money(b.due - b.reserved + (p.amount || 0))}. Only
                     confirmed payments reduce the balance.
                   </p>

@@ -239,20 +239,45 @@ export async function getPaymentReceipt(bookingId, token) {
     }
 
     if (
-        data.records.some(record =>
-            record.bookingId !== String(bookingId) ||
-            !Number.isSafeInteger(record.amount) ||
-            record.amount <= 0
-        )
+        data.booking.rental !== totals.rental ||
+        data.booking.late !== totals.late
     ) {
-        throw new Error("Invalid receipt payment history.");
+        throw new Error("Invalid receipt totals.");
     }
 
-    const recordedTotal = data.records
-        .filter(record => record.status === "Recorded")
-        .reduce((sum, record) => sum + record.amount, 0);
+    const isText = value =>
+        typeof value === "string" && value.trim().length > 0;
 
-    if (recordedTotal !== totals.paid) {
+    const recordIds = new Set();
+    let recordedTotal = 0;
+
+    for (const record of data.records) {
+        if (
+            !record ||
+            !isText(record.id) ||
+            recordIds.has(record.id) ||
+            record.bookingId !== String(bookingId) ||
+            !Number.isSafeInteger(record.amount) ||
+            record.amount <= 0 ||
+            !isText(record.reference) ||
+            !["Pending", "Recorded", "Voided"].includes(record.status) ||
+            !["Advance", "Final"].includes(record.paymentType) ||
+            !["Cash", "Card", "Bank Transfer"].includes(record.method) ||
+            (record.date != null &&
+                (typeof record.date !== "string" ||
+                    !Number.isFinite(Date.parse(record.date))))
+        ) {
+            throw new Error("Invalid receipt payment history.");
+        }
+
+        recordIds.add(record.id);
+
+        if (record.status === "Recorded") {
+            recordedTotal += record.amount;
+        }
+    }
+
+    if (!Number.isSafeInteger(recordedTotal) || recordedTotal !== totals.paid) {
         throw new Error("Invalid receipt totals.");
     }
 

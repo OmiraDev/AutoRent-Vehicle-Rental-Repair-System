@@ -1857,18 +1857,48 @@
   }
 }
 @media print {
-  body:has(.ar-pay .printBill) .portal {
+  /* Keep only the open receipt and its ancestors. */
+  body:has(.ar-pay dialog.printBill[open])
+    *:not(:has(dialog.printBill[open])):not(dialog.printBill[open]):not(dialog.printBill[open] *) {
     display: none !important;
   }
-  dialog.printBill {
+
+  body:has(.ar-pay dialog.printBill[open]),
+  body:has(.ar-pay dialog.printBill[open]) :has(dialog.printBill[open]) {
     display: block !important;
-    position: static;
-    max-height: none;
-    width: 100%;
-    box-shadow: none;
+    position: static !important;
+    width: auto !important;
+    min-width: 0 !important;
+    max-width: none !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    overflow: visible !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    transform: none !important;
+    background: white !important;
+    box-shadow: none !important;
   }
-  dialog.printBill button,
-  dialog.printBill::backdrop {
-    display: none;
+
+  .ar-pay dialog.printBill[open] {
+    display: block !important;
+    position: static !important;
+    inset: auto !important;
+    width: 100% !important;
+    max-width: none !important;
+    height: auto !important;
+    max-height: none !important;
+    overflow: visible !important;
+    margin: 0 !important;
+    padding: 12mm !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+  }
+
+  .ar-pay dialog.printBill[open] button,
+  .ar-pay dialog.printBill[open]::backdrop {
+    display: none !important;
   }
 }
