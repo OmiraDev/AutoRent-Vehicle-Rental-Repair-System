@@ -32,7 +32,7 @@ jobs:
 
       - name: Run frontend payment tests
         working-directory: frontend
-        run: node --test tests/billing.test.mjs tests/paymentService.test.mjs tests/paymentActions.test.mjs
+        run: node --test tests/billing.test.mjs tests/paymentService.test.mjs tests/paymentActions.test.mjs tests/paymentUi.test.mjs
 
       - name: Build payment component
         working-directory: frontend
