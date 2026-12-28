@@ -1,15 +1,23 @@
 import { useState } from "react";
+import { updateMaintenance } from "../../services/maintenanceService";
 
 function EditMaintenance({ onBack, maintenanceRecord, onUpdate }) {
+  const formatDate = (date) => {
+    if (!date) return "";
+
+    return new Date(date).toISOString().split("T")[0];
+  };
+
   const [formData, setFormData] = useState({
-    vehicleId: maintenanceRecord?.vehicleId || "VH001",
-    type: maintenanceRecord?.type || "Oil Change",
+    type: maintenanceRecord?.type || "",
     description: maintenanceRecord?.description || "",
-    startDate: maintenanceRecord?.startDate || "2026-12-25",
-    endDate: maintenanceRecord?.endDate || "2026-12-26",
-    cost: maintenanceRecord?.cost || "",
-    status: maintenanceRecord?.status || "Scheduled",
+    startDate: formatDate(maintenanceRecord?.startDate),
+    endDate: formatDate(maintenanceRecord?.endDate),
+    cost: maintenanceRecord?.cost ?? "",
   });
+
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
 
   const handleChange = (e) => {
     const { name, value } = e.target;
@@ -20,24 +28,58 @@ function EditMaintenance({ onBack, maintenanceRecord, onUpdate }) {
     }));
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
 
-    if (new Date(formData.endDate) < new Date(formData.startDate)) {
-      alert("End date cannot be before start date.");
+    if (!maintenanceRecord?._id) {
+      setError("Maintenance record ID is missing.");
       return;
     }
 
-    if (Number(formData.cost) < 0 || formData.cost === "") {
-      alert("Please enter a valid maintenance cost.");
+    if (!formData.type.trim() || !formData.description.trim()) {
+      setError("Please fill in all required fields.");
       return;
     }
 
-    if (onUpdate) {
-      onUpdate(formData);
-    } else {
-      console.log("Updated Maintenance Details:", formData);
-      alert("Maintenance details updated successfully!");
+    if (
+      !formData.startDate ||
+      !formData.endDate ||
+      new Date(formData.endDate) <= new Date(formData.startDate)
+    ) {
+      setError("End date must be after start date.");
+      return;
+    }
+
+    if (formData.cost === "" || !Number.isFinite(Number(formData.cost)) || Number(formData.cost) < 0) {
+      setError("Please enter a valid maintenance cost.");
+      return;
+    }
+
+    try {
+      setSaving(true);
+      setError("");
+
+      const payload = {
+        type: formData.type.trim(),
+        description: formData.description.trim(),
+        startDate: formData.startDate,
+        endDate: formData.endDate,
+        cost: Number(formData.cost),
+      };
+
+      await updateMaintenance(maintenanceRecord._id, payload);
+
+      alert("Maintenance record updated successfully!");
+
+      if (onUpdate) {
+        await onUpdate();
+      } else {
+        onBack();
+      }
+    } catch (err) {
+      setError(err.message || "Failed to update maintenance record.");
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -63,10 +105,13 @@ function EditMaintenance({ onBack, maintenanceRecord, onUpdate }) {
             <input
               style={styles.input}
               type="text"
-              name="vehicleId"
-              value={formData.vehicleId}
-              onChange={handleChange}
-              required
+              value={
+                maintenanceRecord?.vehicleId?.registrationNumber ||
+                maintenanceRecord?.vehicleId?._id ||
+                maintenanceRecord?.vehicleId ||
+                ""
+              }
+              disabled
             />
           </div>
 
@@ -79,6 +124,7 @@ function EditMaintenance({ onBack, maintenanceRecord, onUpdate }) {
               onChange={handleChange}
               required
             >
+              <option value="">Select Maintenance Type</option>
               <option value="Oil Change">Oil Change</option>
               <option value="Engine Repair">Engine Repair</option>
               <option value="Brake Inspection">Brake Inspection</option>
@@ -127,19 +173,13 @@ function EditMaintenance({ onBack, maintenanceRecord, onUpdate }) {
           </div>
 
           <div style={styles.field}>
-            <label style={styles.label}>Status</label>
-            <select
+            <label style={styles.label}>Current Status</label>
+            <input
               style={styles.input}
-              name="status"
-              value={formData.status}
-              onChange={handleChange}
-              required
-            >
-              <option value="Scheduled">Scheduled</option>
-              <option value="In Progress">In Progress</option>
-              <option value="Completed">Completed</option>
-              <option value="Cancelled">Cancelled</option>
-            </select>
+              type="text"
+              value={maintenanceRecord?.status || ""}
+              disabled
+            />
           </div>
 
           <div style={{ ...styles.field, gridColumn: "1 / -1" }}>
@@ -155,21 +195,27 @@ function EditMaintenance({ onBack, maintenanceRecord, onUpdate }) {
           </div>
         </div>
 
+        {error && <p style={styles.error}>{error}</p>}
+
         <div style={styles.actions}>
-          <button type="button" style={styles.cancelButton} onClick={onBack}>
+          <button
+            type="button"
+            style={styles.cancelButton}
+            onClick={onBack}
+            disabled={saving}
+          >
             Cancel
           </button>
 
-          <button type="submit" style={styles.updateButton}>
-            Update Maintenance
+          <button
+            type="submit"
+            style={styles.updateButton}
+            disabled={saving}
+          >
+            {saving ? "Updating..." : "Update Maintenance"}
           </button>
         </div>
       </form>
-
-      <p style={styles.note}>
-        Note: This form currently uses sample data and is not connected to the
-        database.
-      </p>
     </div>
   );
 }
@@ -259,10 +305,9 @@ const styles = {
     borderRadius: "6px",
     cursor: "pointer",
   },
-  note: {
-    marginTop: "18px",
-    color: "#94a3b8",
-    fontSize: "12px",
+  error: {
+    color: "#dc2626",
+    marginTop: "15px",
   },
 };
 
