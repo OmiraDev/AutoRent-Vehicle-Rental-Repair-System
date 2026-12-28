@@ -1,5 +1,6 @@
 const {
-    getPaymentDashboard
+    getPaymentDashboard,
+    getPaymentReceipt
 } = require("../controllers/paymentDashboardController");
 
 const express = require("express");
@@ -24,6 +25,7 @@ router.get("/", getPayments);
 
 // Get payment by ID
 router.get("/dashboard", getPaymentDashboard);
+router.get("/receipt/:bookingId", getPaymentReceipt);
 
 router.get("/:id", getPaymentById);
 

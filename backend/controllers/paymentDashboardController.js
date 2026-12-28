@@ -5,10 +5,11 @@ const Payment = require("../models/Payment");
 const Vehicle = require("../models/Vehicle");
 
 const {
-    getBillInCents
+    getBillInCents,
+    calculateTotalBill
 } = require("../services/paymentService");
 
-const getPaymentDashboard = async (req, res) => {
+const loadPaymentView = async (req, res, receipt = false) => {
     try {
         res.set("Cache-Control", "no-store");
 
@@ -42,6 +43,18 @@ const getPaymentDashboard = async (req, res) => {
             filter.customerId = customerId;
         }
 
+        if (receipt) {
+            const { bookingId } = req.params;
+
+            if (!mongoose.isObjectIdOrHexString(bookingId)) {
+                return res.status(400).json({
+                    message: "Invalid booking ID"
+                });
+            }
+
+            filter._id = bookingId;
+        }
+
         const bookings = await Booking.find(filter)
             .select("vehicleId customerId totalAmount status")
             .populate({
@@ -51,6 +64,12 @@ const getPaymentDashboard = async (req, res) => {
             })
             .sort({ createdAt: -1 })
             .lean();
+
+        if (receipt && bookings.length === 0) {
+            return res.status(404).json({
+                message: "Booking not found"
+            });
+        }
 
         const bookingIds = bookings.map(
             booking => booking._id
@@ -140,6 +159,49 @@ const getPaymentDashboard = async (req, res) => {
             })
         }));
 
+        if (receipt) {
+            const booking = bookingData[0];
+
+            const total = calculateTotalBill(
+                booking.rental,
+                booking.late
+            );
+
+            const paid = records
+                .filter(payment => payment.status === "Recorded")
+                .reduce((sum, payment) => {
+                    if (!Number.isSafeInteger(payment.amount) ||
+                        payment.amount <= 0) {
+                        throw new Error("Invalid recorded payment amount");
+                    }
+                    return sum + payment.amount;
+                }, 0);
+
+            if (!Number.isSafeInteger(paid)) {
+                throw new Error("Invalid payment total");
+            }
+
+            if (paid > total) {
+                return res.status(409).json({
+                    message: "Recorded payments exceed the bill"
+                });
+            }
+
+            return res.status(200).json({
+                currency: "LKR",
+                unit: "cents",
+                booking,
+                records,
+                totals: {
+                    rental: booking.rental,
+                    late: booking.late,
+                    billed: total,
+                    paid,
+                    outstanding: total - paid
+                }
+            });
+        }
+
         return res.status(200).json({
             currency: "LKR",
             unit: "cents",
@@ -149,11 +211,18 @@ const getPaymentDashboard = async (req, res) => {
 
     } catch {
         return res.status(500).json({
-            message: "Failed to load payment dashboard"
+            message: receipt ? "Failed to load receipt" : "Failed to load payment dashboard"
         });
     }
 };
 
+const getPaymentDashboard = (req, res) =>
+    loadPaymentView(req, res);
+
+const getPaymentReceipt = (req, res) =>
+    loadPaymentView(req, res, true);
+
 module.exports = {
-    getPaymentDashboard
+    getPaymentDashboard,
+    getPaymentReceipt
 };

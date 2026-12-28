@@ -219,3 +219,107 @@ test("Handle database errors safely", async () => {
     expect(res.body.message)
         .toBe("Failed to load payment dashboard");
 });
+
+const receiptEndpoint = `/api/payments/receipt/${bookingId}`;
+
+test("Admin can view receipt with correct totals", async () => {
+    const res = await request(createApp({ role: "Admin" }))
+        .get(receiptEndpoint);
+
+    expect(res.status).toBe(200);
+    expect(res.body.currency).toBe("LKR");
+    expect(res.body.unit).toBe("cents");
+
+    expect(res.body.totals).toEqual({
+        rental: 1000000,
+        late: 50000,
+        billed: 1050000,
+        paid: 200000,
+        outstanding: 850000
+    });
+});
+
+test("Staff can view receipt", async () => {
+    await request(createApp({ role: "Staff" }))
+        .get(receiptEndpoint)
+        .expect(200);
+});
+
+test("Customer can access own receipt only", async () => {
+    const res = await request(createApp({
+        role: "Customer",
+        id: customerId
+    })).get(receiptEndpoint);
+
+    expect(res.status).toBe(200);
+
+    expect(Booking.find).toHaveBeenCalledWith({
+        status: "Approved",
+        customerId,
+        _id: bookingId
+    });
+
+    expect(res.body.records[0]).not.toHaveProperty("voidReason");
+});
+
+test("Reject unauthenticated receipt request", async () => {
+    await request(createApp(null))
+        .get(receiptEndpoint)
+        .expect(401);
+});
+
+test("Reject unauthorized receipt role", async () => {
+    await request(createApp({ role: "Unknown" }))
+        .get(receiptEndpoint)
+        .expect(403);
+});
+
+test("Reject invalid receipt booking ID", async () => {
+    await request(createApp({ role: "Admin" }))
+        .get("/api/payments/receipt/invalid")
+        .expect(400);
+});
+
+test("Customer cannot view another customer's receipt", async () => {
+    const otherCustomer = "507f1f77bcf86cd799439099";
+
+    Booking.find.mockReturnValue(query([]));
+
+    await request(createApp({
+        role: "Customer",
+        id: otherCustomer
+    })).get(receiptEndpoint).expect(404);
+
+    expect(Booking.find).toHaveBeenCalledWith({
+        status: "Approved",
+        customerId: otherCustomer,
+        _id: bookingId
+    });
+
+    expect(Payment.find).not.toHaveBeenCalled();
+});
+
+test("Receipt excludes pending and voided payments from paid total", async () => {
+    Payment.find.mockReturnValue(query([
+        { bookingId, amount: 200000, status: "Recorded" },
+        { bookingId, amount: 100000, status: "Pending" },
+        { bookingId, amount: 50000, status: "Voided" }
+    ]));
+
+    const res = await request(createApp({ role: "Admin" }))
+        .get(receiptEndpoint)
+        .expect(200);
+
+    expect(res.body.totals.paid).toBe(200000);
+    expect(res.body.totals.outstanding).toBe(850000);
+});
+
+test("Reject receipt when recorded payments exceed bill", async () => {
+    Payment.find.mockReturnValue(query([
+        { bookingId, amount: 2000000, status: "Recorded" }
+    ]));
+
+    await request(createApp({ role: "Admin" }))
+        .get(receiptEndpoint)
+        .expect(409);
+});
