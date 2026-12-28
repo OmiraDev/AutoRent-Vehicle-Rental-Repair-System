@@ -1,4 +1,6 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { getVehicles } from "../../services/vehicleService";
+import { createMaintenance } from "../../services/maintenanceService";
 
 function AddMaintenance({ onBack }) {
   const [formData, setFormData] = useState({
@@ -10,6 +12,41 @@ function AddMaintenance({ onBack }) {
     cost: "",
   });
 
+  const [vehicles, setVehicles] = useState([]);
+  const [loadingVehicles, setLoadingVehicles] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    let ignore = false;
+
+    const loadVehicles = async () => {
+      try {
+        const response = await getVehicles();
+
+        if (!ignore) {
+          setVehicles(
+            Array.isArray(response.data) ? response.data : []
+          );
+        }
+      } catch (err) {
+        if (!ignore) {
+          setError(err.message || "Failed to load vehicles");
+        }
+      } finally {
+        if (!ignore) {
+          setLoadingVehicles(false);
+        }
+      }
+    };
+
+    loadVehicles();
+
+    return () => {
+      ignore = true;
+    };
+  }, []);
+
   const handleChange = (e) => {
     setFormData({
       ...formData,
@@ -17,28 +54,39 @@ function AddMaintenance({ onBack }) {
     });
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
+    setError("");
 
-    if (new Date(formData.endDate) < new Date(formData.startDate)) {
-      alert("End date cannot be before start date!");
+    if (new Date(formData.endDate) <= new Date(formData.startDate)) {
+      setError("End date must be after the start date.");
       return;
     }
 
-    console.log("Maintenance Details:", formData);
-    alert("Maintenance record added successfully!");
+    if (Number(formData.cost) < 0) {
+      setError("Cost cannot be negative.");
+      return;
+    }
 
-    setFormData({
-      vehicleId: "",
-      type: "",
-      description: "",
-      startDate: "",
-      endDate: "",
-      cost: "",
-    });
+    try {
+      setSaving(true);
 
-    if (onBack) {
-      onBack();
+      const payload = {
+        ...formData,
+        cost: Number(formData.cost),
+      };
+
+      await createMaintenance(payload);
+
+      alert("Maintenance record added successfully!");
+
+      if (onBack) {
+        onBack();
+      }
+    } catch (err) {
+      setError(err.message || "Failed to add maintenance record.");
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -89,15 +137,38 @@ function AddMaintenance({ onBack }) {
           boxShadow: "0 2px 10px rgba(0,0,0,0.06)",
         }}
       >
-        <label>Vehicle ID</label>
-        <input
+        {error && (
+          <p style={{ color: "#dc2626", marginBottom: "18px" }}>
+            {error}
+          </p>
+        )}
+
+        <label>Vehicle</label>
+        <select
           style={inputStyle}
           name="vehicleId"
           value={formData.vehicleId}
           onChange={handleChange}
-          placeholder="Enter vehicle ID"
           required
-        />
+          disabled={loadingVehicles}
+        >
+          <option value="">
+            {loadingVehicles ? "Loading vehicles..." : "Select a vehicle"}
+          </option>
+
+          {vehicles.map((vehicle) => (
+            <option key={vehicle._id} value={vehicle._id}>
+              {vehicle.registrationNumber} - {vehicle.brand}{" "}
+              {vehicle.model} ({vehicle.year}) - {vehicle.status}
+            </option>
+          ))}
+        </select>
+
+        {!loadingVehicles && vehicles.length === 0 && (
+          <p style={{ color: "#64748b", fontSize: "13px", marginTop: "-12px" }}>
+            No vehicles found.
+          </p>
+        )}
 
         <label>Maintenance Type</label>
         <input
@@ -149,24 +220,26 @@ function AddMaintenance({ onBack }) {
           value={formData.cost}
           onChange={handleChange}
           min="0"
+          step="0.01"
           placeholder="Enter repair cost"
           required
         />
 
         <button
           type="submit"
+          disabled={saving || loadingVehicles || vehicles.length === 0}
           style={{
             marginTop: "10px",
             padding: "12px 22px",
-            background: "#2563eb",
+            background: saving ? "#94a3b8" : "#2563eb",
             color: "white",
             border: "none",
             borderRadius: "6px",
-            cursor: "pointer",
+            cursor: saving ? "not-allowed" : "pointer",
             fontSize: "15px",
           }}
         >
-          Add Maintenance
+          {saving ? "Saving..." : "Add Maintenance"}
         </button>
       </form>
     </div>
