@@ -27,7 +27,25 @@ export default function VehiclesPage({ onNavigate }) {
     }
   }
 
-  useEffect(() => { loadVehicles(); }, [statusFilter]);
+  useEffect(() => {
+    let active = true;
+    listVehicles({ search, status: statusFilter })
+      .then((rows) => {
+        if (!active) return;
+        setVehicles(Array.isArray(rows) ? rows : []);
+        setError("");
+      })
+      .catch((err) => {
+        if (!active) return;
+        setError(err.message || "Failed to load vehicles");
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [search, statusFilter]);
 
   function openAdd() {
     setEditingVehicle(null);

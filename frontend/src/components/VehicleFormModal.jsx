@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import FormField from "./FormField";
 
 const INITIAL = {
@@ -14,17 +14,20 @@ const INITIAL = {
   status: "Available",
 };
 
-export default function VehicleFormModal({ open, initialVehicle, onClose, onSubmit, submitting = false }) {
-  const [form, setForm] = useState(INITIAL);
+function buildInitialForm(initialVehicle) {
+  if (!initialVehicle) return INITIAL;
+  return {
+    ...INITIAL,
+    ...initialVehicle,
+    year: initialVehicle.year ?? INITIAL.year,
+    dailyRate: initialVehicle.dailyRate ?? "",
+    mileage: initialVehicle.mileage ?? "0",
+  };
+}
+
+function VehicleFormModalBody({ initialVehicle, onClose, onSubmit, submitting = false }) {
+  const [form, setForm] = useState(() => buildInitialForm(initialVehicle));
   const [errors, setErrors] = useState({});
-
-  useEffect(() => {
-    if (!open) return;
-    setErrors({});
-    setForm(initialVehicle ? { ...INITIAL, ...initialVehicle, year: initialVehicle.year ?? INITIAL.year, dailyRate: initialVehicle.dailyRate ?? "", mileage: initialVehicle.mileage ?? 0 } : INITIAL);
-  }, [open, initialVehicle]);
-
-  if (!open) return null;
 
   function setField(name, value) {
     setForm((prev) => ({ ...prev, [name]: value }));
@@ -112,5 +115,19 @@ export default function VehicleFormModal({ open, initialVehicle, onClose, onSubm
         </form>
       </div>
     </div>
+  );
+}
+
+export default function VehicleFormModal({ open, initialVehicle, onClose, onSubmit, submitting = false }) {
+  if (!open) return null;
+  const modalKey = initialVehicle?._id ?? initialVehicle?.id ?? "new";
+  return (
+    <VehicleFormModalBody
+      key={modalKey}
+      initialVehicle={initialVehicle}
+      onClose={onClose}
+      onSubmit={onSubmit}
+      submitting={submitting}
+    />
   );
 }

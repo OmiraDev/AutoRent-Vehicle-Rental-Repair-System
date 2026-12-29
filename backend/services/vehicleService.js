@@ -81,8 +81,20 @@ async function updateVehicle(id, data) {
   return vehicle;
 }
 
-async function deleteVehicle(id) {
-  // Todo: check linked bookings/rentals/maintenance records with Members 03, 04, 006 before deleting.
+async function assertNoVehicleReferences(id, referenceChecks = []) {
+  for (const check of referenceChecks) {
+    if (typeof check !== "function") continue;
+    const count = await check(id);
+    if (count > 0) {
+      const err = new Error("Cannot delete vehicle with linked records");
+      err.status = 409;
+      throw err;
+    }
+  }
+}
+
+async function deleteVehicle(id, options = {}) {
+  await assertNoVehicleReferences(id, options.referenceChecks);
   const vehicle = await Vehicle.findByIdAndDelete(id);
   if (!vehicle) {
     const err = new Error("Vehicle not found");
