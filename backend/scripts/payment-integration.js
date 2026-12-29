@@ -288,6 +288,11 @@ async function run() {
 
         assert.equal(receipt.body.currency, "LKR");
         assert.equal(receipt.body.unit, "cents");
+        assert.equal(receipt.body.booking.startDate, startDate.toISOString());
+assert.equal(receipt.body.booking.endDate, endDate.toISOString());
+assert.equal(receipt.body.booking.pickupDate, startDate.toISOString());
+assert.equal(receipt.body.booking.expectedReturnDate, endDate.toISOString());
+assert.equal(receipt.body.booking.actualReturnDate, endDate.toISOString());
 
         assert.deepEqual(
             receipt.body.totals,

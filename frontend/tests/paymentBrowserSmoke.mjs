@@ -101,7 +101,12 @@ createRoot(document.getElementById("root")).render(
     status: "Approved",
     rentalStatus: "Completed",
     rental: 100000,
-    late: 10000
+    late: 10000,
+    startDate: "2027-01-10T00:00:00.000Z",
+    endDate: "2027-01-12T00:00:00.000Z",
+    pickupDate: "2027-01-10T00:00:00.000Z",
+    expectedReturnDate: "2027-01-12T00:00:00.000Z",
+    actualReturnDate: "2027-01-12T20:00:00.000Z"
   };
 
   const records = [];
@@ -283,6 +288,13 @@ createRoot(document.getElementById("root")).render(
 
   await button("Bill / receipt").click();
   await button("Print receipt").waitFor();
+  const receiptText = await page.locator("dialog[open]").innerText();
+
+assert.match(receiptText, /Booking start\s+2027-01-10/);
+assert.match(receiptText, /Booking end\s+2027-01-12/);
+assert.match(receiptText, /Pickup date\s+10\/01\/2027/);
+assert.match(receiptText, /Expected return\s+12\/01\/2027/);
+assert.match(receiptText, /Actual return\s+13\/01\/2027/);
 
   assert.match(
     await page.locator("dialog[open]").innerText(),

@@ -1,3 +1,16 @@
+function formatRentalDate(value) {
+  if (!value) return "Not recorded";
+
+  const date = new Date(value);
+
+  if (!Number.isFinite(date.getTime())) {
+    return "Unavailable";
+  }
+
+  return date.toLocaleDateString("en-GB", {
+    timeZone: "Asia/Colombo"
+  });
+}
 import { validateDraft } from "./billing.js";
 import { useState, useRef, useEffect } from "react";
 import { balance, cents } from "./billing";
@@ -138,6 +151,25 @@ function ReceiptContent({
       <h3>{booking.vehicle} · {booking.customer}</h3>
 
       <Row label="Booking">{booking.id}</Row>
+      <Row label="Booking start">
+  {booking.startDate?.slice(0, 10) || "Unavailable"}
+    </Row>
+
+    <Row label="Booking end">
+  {booking.endDate?.slice(0, 10) || "Unavailable"}
+    </Row>
+
+    <Row label="Pickup date">
+  {formatRentalDate(booking.pickupDate)}
+    </Row>
+
+    <Row label="Expected return">
+  {formatRentalDate(booking.expectedReturnDate)}
+    </Row>
+
+     <Row label="Actual return">
+  {formatRentalDate(booking.actualReturnDate)}
+      </Row>
       <Row label="Rental">{money(totals.rental)}</Row>
       <Row label="Late fee">{money(totals.late)}</Row>
       <Row label="Total billed">{money(totals.billed)}</Row>
