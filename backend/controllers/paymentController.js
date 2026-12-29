@@ -304,7 +304,7 @@ const updatePayment = async (req, res) => {
         const payment = await Payment.findOneAndUpdate(
             { _id: id, status: "Pending", updatedAt: draft.updatedAt },
             { $set: changes },
-            { new: true, runValidators: true }
+            { returnDocument: "after", runValidators: true }
         );
 
         if (!payment) {
@@ -419,7 +419,7 @@ const voidPayment = async (req, res) => {
                 }
             },
             {
-                new: true,
+                returnDocument: "after",
                 runValidators: true
             }
         );
@@ -505,7 +505,7 @@ const confirmPayment = async (req, res) => {
                 }
             },
             {
-                new: true,
+                returnDocument: "after",
                 runValidators: true
             }
         );

@@ -47,7 +47,7 @@ describe("Payment Void Tests", () => {
                     voidReason: req.body.voidReason
                 }
             },
-            { new: true, runValidators: true }
+            { returnDocument: "after", runValidators: true }
         );
     });
 
