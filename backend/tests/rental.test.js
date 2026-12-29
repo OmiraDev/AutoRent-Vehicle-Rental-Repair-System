@@ -232,22 +232,57 @@ describe("Rental API Tests", () => {
         expect(response.body.success).toBe(true);
         expect(response.body.data.status).toBe("Completed");
     });
+    // Test 10: Delete a draft rental
+    test("Should delete a draft rental", async () => {
+    const mockRental = {
+        _id: "rental1",
+        status: "Draft"
+    };
 
-    // Test 10: Delete a rental
-    test("Should delete a rental", async () => {
-        const mockRental = {
-            _id: "rental1"
-        };
+    Rental.findById.mockResolvedValue(mockRental);
+    Rental.findByIdAndDelete.mockResolvedValue(mockRental);
 
-        Rental.findByIdAndDelete.mockResolvedValue(mockRental);
+    const response = await request(app)
+        .delete("/api/rentals/rental1");
 
-        const response = await request(app)
-            .delete("/api/rentals/rental1");
-
-        expect(response.statusCode).toBe(200);
-        expect(response.body.success).toBe(true);
+    expect(response.statusCode).toBe(200);
+    expect(response.body.success).toBe(true);
+    expect(Rental.findById).toHaveBeenCalledWith("rental1");
+    expect(Rental.findByIdAndDelete).toHaveBeenCalledWith("rental1");
+});
+    // Test 11: Prevent deleting an active rental
+    test("Should not delete an active rental", async () => {
+    Rental.findById.mockResolvedValue({
+        _id: "rental1",
+        status: "Active"
     });
 
+    const response = await request(app)
+        .delete("/api/rentals/rental1");
+
+    expect(response.statusCode).toBe(400);
+    expect(response.body.message).toBe(
+        "Only draft rentals can be deleted"
+    );
+    expect(Rental.findByIdAndDelete).not.toHaveBeenCalled();
+});
+
+    // Test 12: Prevent deleting a completed rental
+    test("Should not delete a completed rental", async () => {
+    Rental.findById.mockResolvedValue({
+        _id: "rental1",
+        status: "Completed"
+    });
+
+    const response = await request(app)
+        .delete("/api/rentals/rental1");
+
+    expect(response.statusCode).toBe(400);
+    expect(response.body.message).toBe(
+        "Only draft rentals can be deleted"
+    );
+    expect(Rental.findByIdAndDelete).not.toHaveBeenCalled();
+});
     // Test 11: Return 404 when rental is not found
     test("Should return 404 when rental is not found", async () => {
         Rental.findById.mockReturnValue({

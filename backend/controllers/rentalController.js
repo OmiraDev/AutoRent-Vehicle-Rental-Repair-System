@@ -154,10 +154,11 @@ const updateRental = async (req, res) => {
         });
     }
 };
+
 // Delete a rental
 const deleteRental = async (req, res) => {
     try {
-        const rental = await Rental.findByIdAndDelete(req.params.id);
+        const rental = await Rental.findById(req.params.id);
 
         if (!rental) {
             return res.status(404).json({
@@ -165,6 +166,16 @@ const deleteRental = async (req, res) => {
                 message: "Rental not found"
             });
         }
+
+        // Only draft rentals can be deleted
+        if (rental.status !== "Draft") {
+            return res.status(400).json({
+                success: false,
+                message: "Only draft rentals can be deleted"
+            });
+        }
+
+        await Rental.findByIdAndDelete(req.params.id);
 
         res.status(200).json({
             success: true,
@@ -174,10 +185,11 @@ const deleteRental = async (req, res) => {
     } catch (error) {
         res.status(500).json({
             success: false,
-            message: error.message
+            message: "Failed to delete rental"
         });
     }
 };
+
 // Pickup a vehicle
 const pickupRental = async (req, res) => {
     try {
