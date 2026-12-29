@@ -3,6 +3,19 @@ const Rental = require("../models/Rental");
 const Booking = require("../models/Booking");
 const Vehicle = require("../models/Vehicle");
 
+// Validate mileage values
+const isValidMileage = (value) => {
+    if (typeof value !== "number" && typeof value !== "string") {
+        return false;
+    }
+
+    if (typeof value === "string" && value.trim() === "") {
+        return false;
+    }
+
+    return Number.isFinite(Number(value)) && Number(value) >= 0;
+};
+
 // Get all rentals
 const getAllRentals = async (req, res) => {
     try {
@@ -39,13 +52,13 @@ const createRental = async (req, res) => {
             });
         }
 
-        // Check whether booking is confirmed
-        if (booking.status !== "Confirmed") {
-            return res.status(400).json({
-                success: false,
-                message: "Only confirmed bookings can be converted into rentals"
-            });
-        }
+       // Check whether booking is approved
+       if (booking.status !== "Approved") {
+          return res.status(400).json({
+             success: false,
+             message: "Only approved bookings can be converted into rentals"
+    });
+}
 
         // Check whether rental already exists
         const existingRental = await Rental.findOne({ bookingId });
@@ -125,14 +138,7 @@ const getRentalById = async (req, res) => {
 // Update a rental
 const updateRental = async (req, res) => {
     try {
-        const rental = await Rental.findByIdAndUpdate(
-            req.params.id,
-            req.body,
-            {
-                new: true,
-                runValidators: true
-            }
-        );
+        const rental = await Rental.findById(req.params.id);
 
         if (!rental) {
             return res.status(404).json({
@@ -141,6 +147,43 @@ const updateRental = async (req, res) => {
             });
         }
 
+        // Only Draft rentals can be updated
+        if (rental.status !== "Draft") {
+            return res.status(400).json({
+                success: false,
+                message: "Only draft rentals can be updated"
+            });
+        }
+
+        // Only pickupMileage can be updated
+        const allowedFields = ["pickupMileage"];
+        const requestedFields = Object.keys(req.body || {});
+
+        const hasInvalidFields = requestedFields.some(
+            field => !allowedFields.includes(field)
+        );
+
+        if (hasInvalidFields) {
+            return res.status(400).json({
+                success: false,
+                message: "Only pickup mileage can be updated for draft rentals"
+            });
+        }
+
+        const { pickupMileage } = req.body;
+
+        // Validate pickup mileage
+        if (!isValidMileage(pickupMileage)) {
+            return res.status(400).json({
+                success: false,
+                message: "Valid pickup mileage is required"
+            });
+        }
+
+        rental.pickupMileage = Number(pickupMileage);
+
+        await rental.save();
+
         res.status(200).json({
             success: true,
             message: "Rental updated successfully",
@@ -148,13 +191,12 @@ const updateRental = async (req, res) => {
         });
 
     } catch (error) {
-        res.status(400).json({
+        res.status(500).json({
             success: false,
-            message: error.message
+            message: "Failed to update rental"
         });
     }
 };
-
 // Delete a rental
 const deleteRental = async (req, res) => {
     try {
@@ -211,13 +253,7 @@ const pickupRental = async (req, res) => {
             });
         }
 
-        if (
-            pickupMileage === undefined ||
-            pickupMileage === null ||
-            pickupMileage === "" ||
-            !Number.isFinite(Number(pickupMileage)) ||
-            Number(pickupMileage) < 0
-        ) {
+         if (!isValidMileage(pickupMileage)) {
             return res.status(400).json({
                 success: false,
                 message: "Valid pickup mileage is required"
