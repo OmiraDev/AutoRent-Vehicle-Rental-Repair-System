@@ -2,6 +2,7 @@ const request = require("supertest");
 const mongoose = require("mongoose");
 const app = require("../app");
 const Vehicle = require("../models/Vehicle");
+const { deleteVehicle } = require("../services/vehicleService");
 
 const sampleVehicle = {
     _id: "65f1a2b3c4d5e6f7a8b9c0d1",
@@ -125,5 +126,20 @@ describe("Vehicle Management API", () => {
         const deleted = await request(app).delete(`/api/vehicles/${sampleVehicle._id}`);
         expect(deleted.statusCode).toBe(200);
         expect(deleted.body.success).toBe(true);
+    });
+
+    test("deleteVehicle should return 409 when referenceChecks find linked records", async () => {
+        const deleteSpy = jest.spyOn(Vehicle, "findByIdAndDelete");
+
+        await expect(
+            deleteVehicle(sampleVehicle._id, {
+                referenceChecks: [async () => 0, async () => 2]
+            })
+        ).rejects.toMatchObject({
+            status: 409,
+            message: "Cannot delete vehicle with linked records"
+        });
+
+        expect(deleteSpy).not.toHaveBeenCalled();
     });
 });
