@@ -1,6 +1,6 @@
 const Booking = require("../models/Booking");
 
-describe("Booking Model Date Validation", () => {
+describe("Booking Model Validation", () => {
 
     const validBookingData = {
         customerId: "507f1f77bcf86cd799439011",
@@ -9,6 +9,8 @@ describe("Booking Model Date Validation", () => {
         endDate: "2027-01-12",
         totalAmount: 10000
     };
+
+
 
     test("should accept valid booking dates", async () => {
         const booking = new Booking(validBookingData);
@@ -65,6 +67,37 @@ describe("Booking Model Date Validation", () => {
 
         await expect(booking.validate())
             .rejects.toHaveProperty("errors.endDate");
+    });
+
+
+
+    test("should set default booking status to Pending", () => {
+        const booking = new Booking(validBookingData);
+
+        expect(booking.status).toBe("Pending");
+    });
+
+    test.each(["Approved", "Rejected", "Cancelled"])(
+        "should accept %s booking status",
+        async (status) => {
+            const booking = new Booking({
+                ...validBookingData,
+                status: status
+            });
+
+            await expect(booking.validate())
+                .resolves.toBeUndefined();
+        }
+    );
+
+    test("should reject invalid booking status", async () => {
+        const booking = new Booking({
+            ...validBookingData,
+            status: "Invalid"
+        });
+
+        await expect(booking.validate())
+            .rejects.toHaveProperty("errors.status");
     });
 
 });
