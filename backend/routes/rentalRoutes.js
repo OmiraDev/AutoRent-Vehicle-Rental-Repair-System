@@ -9,7 +9,8 @@ const {
     getRentalById,
     updateRental,
     deleteRental,
-    pickupRental
+    pickupRental,
+    returnRental
 } = require("../controllers/rentalController");
 
 // Get all rentals
@@ -23,6 +24,9 @@ router.get("/:id", getRentalById);
 
 // Pickup a vehicle
 router.patch("/:id/pickup", pickupRental);
+
+// Return a vehicle
+router.patch("/:id/return", returnRental);
 
 // Update a rental
 router.put("/:id", updateRental);

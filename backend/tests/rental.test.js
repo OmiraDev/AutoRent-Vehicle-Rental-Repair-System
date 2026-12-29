@@ -1,4 +1,3 @@
-
 jest.mock("../models/Rental", () => ({
     find: jest.fn(),
     findOne: jest.fn(),
@@ -288,56 +287,60 @@ describe("Rental API Tests", () => {
     });
     // Test 12: Delete a draft rental
     test("Should delete a draft rental", async () => {
-    const mockRental = {
-        _id: "rental1",
-        status: "Draft"
-    };
+        const mockRental = {
+            _id: "rental1",
+            status: "Draft"
+        };
 
-    Rental.findById.mockResolvedValue(mockRental);
-    Rental.findByIdAndDelete.mockResolvedValue(mockRental);
+        Rental.findById.mockResolvedValue(mockRental);
+        Rental.findByIdAndDelete.mockResolvedValue(mockRental);
 
-    const response = await request(app)
-        .delete("/api/rentals/rental1");
+        const response = await request(app)
+            .delete("/api/rentals/rental1");
 
-    expect(response.statusCode).toBe(200);
-    expect(response.body.success).toBe(true);
-    expect(Rental.findById).toHaveBeenCalledWith("rental1");
-    expect(Rental.findByIdAndDelete).toHaveBeenCalledWith("rental1");
-});
-    // Test 11: Prevent deleting an active rental
+        expect(response.statusCode).toBe(200);
+        expect(response.body.success).toBe(true);
+        expect(Rental.findById).toHaveBeenCalledWith("rental1");
+        expect(Rental.findByIdAndDelete).toHaveBeenCalledWith("rental1");
+    });
+
+    // Test 13: Prevent deleting an active rental
     test("Should not delete an active rental", async () => {
-    Rental.findById.mockResolvedValue({
-        _id: "rental1",
-        status: "Active"
+        Rental.findById.mockResolvedValue({
+            _id: "rental1",
+            status: "Active"
+        });
+
+        const response = await request(app)
+            .delete("/api/rentals/rental1");
+
+        expect(response.statusCode).toBe(400);
+        expect(response.body.message).toBe(
+            "Only draft rentals can be deleted"
+        );
+
+        expect(Rental.findByIdAndDelete).not.toHaveBeenCalled();
     });
 
-    const response = await request(app)
-        .delete("/api/rentals/rental1");
-
-    expect(response.statusCode).toBe(400);
-    expect(response.body.message).toBe(
-        "Only draft rentals can be deleted"
-    );
-    expect(Rental.findByIdAndDelete).not.toHaveBeenCalled();
-});
-
-    // Test 12: Prevent deleting a completed rental
+    // Test 14: Prevent deleting a completed rental
     test("Should not delete a completed rental", async () => {
-    Rental.findById.mockResolvedValue({
-        _id: "rental1",
-        status: "Completed"
+        Rental.findById.mockResolvedValue({
+            _id: "rental1",
+            status: "Completed"
+        });
+
+        const response = await request(app)
+            .delete("/api/rentals/rental1");
+
+        expect(response.statusCode).toBe(400);
+        expect(response.body.message).toBe(
+            "Only draft rentals can be deleted"
+        );
+
+        expect(Rental.findByIdAndDelete).not.toHaveBeenCalled();
     });
 
-    const response = await request(app)
-        .delete("/api/rentals/rental1");
-
-    expect(response.statusCode).toBe(400);
-    expect(response.body.message).toBe(
-        "Only draft rentals can be deleted"
-    );
-    expect(Rental.findByIdAndDelete).not.toHaveBeenCalled();
-});
-    // Test 11: Return 404 when rental is not found
+    // Test 15: Return 404 when rental is not found
     test("Should return 404 when rental is not found", async () => {
         Rental.findById.mockReturnValue({
             populate: jest.fn().mockResolvedValue(null)
@@ -566,4 +569,381 @@ describe("Rental API Tests", () => {
         expect(response.body.message).toBe("Vehicle is not available");
     });
 
+    // Test 26: Successfully return a vehicle
+    test("Should return a vehicle successfully", async () => {
+        const mockRental = {
+            _id: "rental1",
+            bookingId: "booking1",
+            status: "Active",
+            pickupMileage: 1000,
+            save: jest.fn().mockResolvedValue(true)
+        };
+
+        const mockBooking = {
+            _id: "booking1",
+            vehicleId: "vehicle1"
+        };
+
+        const mockVehicle = {
+            _id: "vehicle1",
+            status: "Unavailable",
+            save: jest.fn().mockResolvedValue(true)
+        };
+
+        Rental.findById.mockResolvedValue(mockRental);
+        Booking.findById.mockResolvedValue(mockBooking);
+        Vehicle.findById.mockResolvedValue(mockVehicle);
+
+        const response = await request(app)
+            .patch("/api/rentals/rental1/return")
+            .send({
+                returnMileage: 1500,
+                damageDetails: ""
+            });
+
+        expect(response.statusCode).toBe(200);
+        expect(response.body.success).toBe(true);
+        expect(mockRental.returnMileage).toBe(1500);
+        expect(mockRental.status).toBe("Completed");
+        expect(mockRental.actualReturnDate).toBeInstanceOf(Date);
+        expect(mockRental.save).toHaveBeenCalled();
+        expect(mockVehicle.status).toBe("Available");
+        expect(mockVehicle.mileage).toBe(1500);
+        expect(mockVehicle.save).toHaveBeenCalled();
+    });
+    // Test: Return damaged vehicle and set maintenance status
+    test("Should set vehicle to Maintenance when damage is reported", async () => {
+        const mockRental = {
+            _id: "rental1",
+            bookingId: "booking1",
+            status: "Active",
+            pickupMileage: 1000,
+            save: jest.fn().mockResolvedValue(true)
+        };
+
+        const mockBooking = {
+            _id: "booking1",
+            vehicleId: "vehicle1"
+        };
+
+        const mockVehicle = {
+            _id: "vehicle1",
+            status: "Unavailable",
+            mileage: 1000,
+            save: jest.fn().mockResolvedValue(true)
+        };
+
+        Rental.findById.mockResolvedValue(mockRental);
+        Booking.findById.mockResolvedValue(mockBooking);
+        Vehicle.findById.mockResolvedValue(mockVehicle);
+
+        const response = await request(app)
+            .patch("/api/rentals/rental1/return")
+            .send({
+                returnMileage: 1500,
+                damageDetails: "Scratch on rear bumper"
+            });
+
+        expect(response.statusCode).toBe(200);
+        expect(response.body.success).toBe(true);
+
+        expect(mockRental.status).toBe("Completed");
+        expect(mockRental.damageDetails).toBe("Scratch on rear bumper");
+
+        expect(mockVehicle.mileage).toBe(1500);
+        expect(mockVehicle.status).toBe("Maintenance");
+        expect(mockVehicle.save).toHaveBeenCalled();
+    });
+
+    // Test 27: Return 404 when rental is not found during return
+    test("Should return 404 when rental is not found during return", async () => {
+        Rental.findById.mockResolvedValue(null);
+
+        const response = await request(app)
+            .patch("/api/rentals/unknown/return")
+            .send({
+                returnMileage: 1500
+            });
+
+        expect(response.statusCode).toBe(404);
+        expect(response.body.message).toBe("Rental not found");
+    });
+
+    // Test 28: Reject return when rental is not Active
+    test("Should reject return when rental is not Active", async () => {
+        Rental.findById.mockResolvedValue({
+            _id: "rental1",
+            status: "Completed"
+        });
+
+        const response = await request(app)
+            .patch("/api/rentals/rental1/return")
+            .send({
+                returnMileage: 1500
+            });
+
+        expect(response.statusCode).toBe(400);
+        expect(response.body.message).toBe(
+            "Only active rentals can be returned"
+        );
+    });
+
+    // Test 29: Reject return without return mileage
+    test("Should reject return when mileage is missing", async () => {
+        Rental.findById.mockResolvedValue({
+            _id: "rental1",
+            status: "Active",
+            pickupMileage: 1000
+        });
+
+        const response = await request(app)
+            .patch("/api/rentals/rental1/return")
+            .send({
+                damageDetails: ""
+            });
+
+        expect(response.statusCode).toBe(400);
+        expect(response.body.message).toBe(
+            "Valid return mileage is required"
+        );
+    });
+
+    // Test 30: Reject return mileage lower than pickup mileage
+    test("Should reject return when mileage is lower than pickup mileage", async () => {
+        Rental.findById.mockResolvedValue({
+            _id: "rental1",
+            status: "Active",
+            pickupMileage: 1000
+        });
+
+        const response = await request(app)
+            .patch("/api/rentals/rental1/return")
+            .send({
+                returnMileage: 900
+            });
+
+        expect(response.statusCode).toBe(400);
+        expect(response.body.message).toBe(
+            "Return mileage cannot be less than pickup mileage"
+        );
+    });
+
+    // Test 31: Return 404 when booking is not found during return
+    test("Should return 404 when booking is not found during return", async () => {
+        Rental.findById.mockResolvedValue({
+            _id: "rental1",
+            bookingId: "booking1",
+            status: "Active",
+            pickupMileage: 1000
+        });
+
+        Booking.findById.mockResolvedValue(null);
+
+        const response = await request(app)
+            .patch("/api/rentals/rental1/return")
+            .send({
+                returnMileage: 1500
+            });
+
+        expect(response.statusCode).toBe(404);
+        expect(response.body.message).toBe("Booking not found");
+    });
+
+    // Test 32: Return 404 when vehicle is not found during return
+    test("Should return 404 when vehicle is not found during return", async () => {
+        Rental.findById.mockResolvedValue({
+            _id: "rental1",
+            bookingId: "booking1",
+            status: "Active",
+            pickupMileage: 1000
+        });
+
+        Booking.findById.mockResolvedValue({
+            _id: "booking1",
+            vehicleId: "vehicle1"
+        });
+
+        Vehicle.findById.mockResolvedValue(null);
+
+        const response = await request(app)
+            .patch("/api/rentals/rental1/return")
+            .send({
+                returnMileage: 1500
+            });
+
+        expect(response.statusCode).toBe(404);
+        expect(response.body.message).toBe("Vehicle not found");
+    });
+
+    // Test 33: Reject return when damage details is not a string
+    test("Should reject return when damage details is invalid", async () => {
+        Rental.findById.mockResolvedValue({
+            _id: "rental1",
+            bookingId: "booking1",
+            status: "Active",
+            pickupMileage: 1000
+        });
+
+        const response = await request(app)
+            .patch("/api/rentals/rental1/return")
+            .send({
+                returnMileage: 1500,
+                damageDetails: 123
+            });
+
+        expect(response.statusCode).toBe(400);
+        expect(response.body.message).toBe(
+            "Damage details must be a string"
+        );
+    });
+
+    // Test 34: Reject negative return mileage
+    test("Should reject return when mileage is negative", async () => {
+        Rental.findById.mockResolvedValue({
+            _id: "rental1",
+            status: "Active",
+            pickupMileage: 1000
+        });
+
+        const response = await request(app)
+            .patch("/api/rentals/rental1/return")
+            .send({
+                returnMileage: -100
+            });
+
+        expect(response.statusCode).toBe(400);
+        expect(response.body.message).toBe(
+            "Valid return mileage is required"
+        );
+    });
+
+    // Test 35: Reject non-numeric return mileage
+    test("Should reject return when mileage is not numeric", async () => {
+        Rental.findById.mockResolvedValue({
+            _id: "rental1",
+            status: "Active",
+            pickupMileage: 1000
+        });
+
+        const response = await request(app)
+            .patch("/api/rentals/rental1/return")
+            .send({
+                returnMileage: "abc"
+            });
+
+        expect(response.statusCode).toBe(400);
+        expect(response.body.message).toBe(
+            "Valid return mileage is required"
+        );
+    });
+    // Test: Reject boolean pickup mileage during update
+    test("Should reject boolean pickup mileage when updating a draft rental", async () => {
+        const mockRental = {
+            _id: "rental1",
+            status: "Draft",
+            pickupMileage: 1000,
+            save: jest.fn().mockResolvedValue(true)
+        };
+
+        Rental.findById.mockResolvedValue(mockRental);
+
+        const response = await request(app)
+            .patch("/api/rentals/rental1")
+            .send({
+                pickupMileage: true
+            });
+
+        expect(response.statusCode).toBe(400);
+        expect(response.body.message).toBe(
+            "Valid pickup mileage is required"
+        );
+        expect(mockRental.save).not.toHaveBeenCalled();
+    });
+
+    // Test: Reject boolean pickup mileage
+    test("Should reject boolean pickup mileage during vehicle pickup", async () => {
+        Rental.findById.mockResolvedValue({
+            _id: "rental1",
+            status: "Draft"
+        });
+
+        const response = await request(app)
+            .patch("/api/rentals/rental1/pickup")
+            .send({
+                pickupMileage: true
+            });
+
+        expect(response.statusCode).toBe(400);
+        expect(response.body.message).toBe(
+            "Valid pickup mileage is required"
+        );
+        expect(Booking.findById).not.toHaveBeenCalled();
+    });
+
+    // Test: Reject boolean return mileage
+    test("Should reject boolean return mileage", async () => {
+        const mockRental = {
+            _id: "rental1",
+            status: "Active",
+            pickupMileage: 1000
+        };
+
+        Rental.findById.mockResolvedValue(mockRental);
+
+        const response = await request(app)
+            .patch("/api/rentals/rental1/return")
+            .send({
+                returnMileage: true
+            });
+
+        expect(response.statusCode).toBe(400);
+        expect(response.body.message).toBe(
+            "Valid return mileage is required"
+        );
+        expect(Booking.findById).not.toHaveBeenCalled();
+    });
+        // Test: Return API should hide internal database errors
+    test("Should return a generic error when rental save fails during return", async () => {
+        const mockRental = {
+            _id: "rental1",
+            bookingId: "booking1",
+            status: "Active",
+            pickupMileage: 1000,
+            save: jest.fn().mockRejectedValue(
+                new Error("Internal database error details")
+            )
+        };
+
+        const mockBooking = {
+            _id: "booking1",
+            vehicleId: "vehicle1"
+        };
+
+        const mockVehicle = {
+            _id: "vehicle1",
+            status: "Unavailable",
+            save: jest.fn().mockResolvedValue(true)
+        };
+
+        Rental.findById.mockResolvedValue(mockRental);
+        Booking.findById.mockResolvedValue(mockBooking);
+        Vehicle.findById.mockResolvedValue(mockVehicle);
+
+        const response = await request(app)
+            .patch("/api/rentals/rental1/return")
+            .send({
+                returnMileage: 1500,
+                damageDetails: ""
+            });
+
+        expect(response.statusCode).toBe(500);
+        expect(response.body.success).toBe(false);
+        expect(response.body.message).toBe(
+            "Failed to return vehicle"
+        );
+        expect(response.body.message).not.toContain(
+            "Internal database error details"
+        );
+        expect(mockVehicle.save).not.toHaveBeenCalled();
+    });
 });

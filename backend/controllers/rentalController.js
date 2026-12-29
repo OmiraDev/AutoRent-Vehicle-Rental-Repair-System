@@ -305,11 +305,109 @@ const pickupRental = async (req, res) => {
         });
     }
 };
+// Return a vehicle
+const returnRental = async (req, res) => {
+    try {
+        const { returnMileage, damageDetails = "" } = req.body;
+
+        // Find rental
+        const rental = await Rental.findById(req.params.id);
+
+        if (!rental) {
+            return res.status(404).json({
+                success: false,
+                message: "Rental not found"
+            });
+        }
+
+        // Only active rentals can be returned
+        if (rental.status !== "Active") {
+            return res.status(400).json({
+                success: false,
+                message: "Only active rentals can be returned"
+            });
+        }
+
+        // Validate return mileage
+         if (!isValidMileage(returnMileage)) {
+            return res.status(400).json({
+                success: false,
+                message: "Valid return mileage is required"
+            });
+        }
+
+        // Return mileage cannot be less than pickup mileage
+        if (Number(returnMileage) < rental.pickupMileage) {
+            return res.status(400).json({
+                success: false,
+                message: "Return mileage cannot be less than pickup mileage"
+            });
+        }
+
+        // Validate damage details
+        if (typeof damageDetails !== "string") {
+            return res.status(400).json({
+                success: false,
+                message: "Damage details must be a string"
+            });
+        }
+
+        // Find related booking
+        const booking = await Booking.findById(rental.bookingId);
+
+        if (!booking) {
+            return res.status(404).json({
+                success: false,
+                message: "Booking not found"
+            });
+        }
+
+        // Find related vehicle
+        const vehicle = await Vehicle.findById(booking.vehicleId);
+
+        if (!vehicle) {
+            return res.status(404).json({
+                success: false,
+                message: "Vehicle not found"
+            });
+        }
+
+        // Complete the rental
+        rental.returnMileage = Number(returnMileage);
+        rental.actualReturnDate = new Date();
+        rental.damageDetails = damageDetails.trim();
+        rental.status = "Completed";
+
+        await rental.save();
+
+        // Update vehicle mileage
+        vehicle.mileage = Number(returnMileage);
+
+        // Update vehicle status based on damage details
+        vehicle.status = damageDetails.trim()
+            ? "Maintenance"
+            : "Available";
+
+        await vehicle.save();
+            res.status(200).json({
+            success: true,
+            message: "Vehicle returned successfully",
+            data: rental
+        });
+
+       } catch (error) {
+        res.status(500).json({
+            success: false,
+            message: "Failed to return vehicle"
+        });
+    }
+};
 
 // Export controller functions
 module.exports = {
     getAllRentals,
     createRental,
+    returnRental,
     pickupRental,
     getRentalById,
     updateRental,
