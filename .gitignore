@@ -25,3 +25,5 @@ test-results/
 # OS files
 .DS_Store
 Thumbs.db
+# Production environment template
+!.env.production.example

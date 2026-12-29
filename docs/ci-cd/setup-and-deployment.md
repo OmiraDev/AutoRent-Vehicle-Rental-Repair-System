@@ -255,3 +255,16 @@ The booking lock protects concurrent payment creation,
 editing and confirmation within one backend process.
 Multiple backend instances require database-level or
 shared concurrency control.
+## Production Docker Verification - 2026-12-29
+- Separate production Dockerfiles for frontend and backend.
+- Nginx reverse proxy and production frontend build.
+- Separate production MongoDB volume and restricted database user.
+- Protected environment secrets and reusable environment template.
+- Local runtime results: frontend 200, backend health 200, unauthorized payment access 401.
+- Updated CI workflow with 21 steps; remote execution pending.
+- GHCR publishing and external deployment awaiting team approval.
+### Run Production Services
+
+```powershell
+docker compose --env-file .env.production -p autorent-prod -f docker-compose.prod.yml up -d --build --wait
+```

@@ -44,11 +44,19 @@ jobs:
         working-directory: frontend
         run: npm ci
 
-      - name: Run frontend payment tests
+      - name: Audit backend production dependencies
+        working-directory: backend
+        run: npm audit --omit=dev --audit-level=moderate
+
+      - name: Audit frontend production dependencies
+        working-directory: frontend
+        run: npm audit --omit=dev --audit-level=moderate
+
+      - name: Run frontend automated tests
         working-directory: frontend
         shell: bash
         run: |
-          node --test tests/billing.test.mjs tests/paymentService.test.mjs tests/paymentActions.test.mjs tests/paymentUi.test.mjs 2>&1 | tee "$RUNNER_TEMP/payment-evidence/frontend-tests.txt"
+          node --test tests/*.test.mjs 2>&1 | tee "$RUNNER_TEMP/payment-evidence/frontend-tests.txt"
 
       - name: Run payment browser fixture checks
         working-directory: frontend
@@ -80,7 +88,10 @@ jobs:
 
       - name: Build Docker images
         run: docker compose build
-
+      - name: Build production Docker images
+        run: |
+          docker build -f backend/Dockerfile.prod -t autorent-backend:ci backend
+          docker build -f frontend/Dockerfile.prod -t autorent-frontend:ci frontend
       - name: Start Docker services
         run: docker compose up -d --wait
 
