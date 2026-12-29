@@ -285,13 +285,24 @@ createRoot(document.getElementById("root")).render(
   await row("AUDIT-001").waitFor();
 
   passed("Search and status filtering");
+  await page.screenshot({
+  path: join(evidence, "Admin-Payments.png"),
+  fullPage: true
+});
 
   await button("Bill / receipt").click();
   await button("Print receipt").waitFor();
+  await button("Print receipt").scrollIntoViewIfNeeded();
+
+assert.ok(
+  await button("Print receipt").isVisible()
+);
+
+passed("Receipt print button accessible after scrolling");
   const receiptText = await page.locator("dialog[open]").innerText();
 
-assert.match(receiptText, /Booking start\s+2027-01-10/);
-assert.match(receiptText, /Booking end\s+2027-01-12/);
+assert.match(receiptText, /Booking start\s+10\/01\/2027/);
+assert.match(receiptText, /Booking end\s+12\/01\/2027/);
 assert.match(receiptText, /Pickup date\s+10\/01\/2027/);
 assert.match(receiptText, /Expected return\s+12\/01\/2027/);
 assert.match(receiptText, /Actual return\s+13\/01\/2027/);
@@ -300,7 +311,9 @@ assert.match(receiptText, /Actual return\s+13\/01\/2027/);
     await page.locator("dialog[open]").innerText(),
     /LKR 800/
   );
-
+  await page.screenshot({
+  path: join(evidence, "Bill-Receipt.png")
+});
   await page.emulateMedia({ media: "print" });
 
   assert.equal(await page.locator("#test-shell").isVisible(), false);
@@ -384,7 +397,29 @@ assert.match(receiptText, /Actual return\s+13\/01\/2027/);
   }
 
   passed("Customer sees read-only payment UI");
+  await page.screenshot({
+  path: join(evidence, "Customer-Payments.png"),
+  fullPage: true
+});
+    await page.goto(url("Admin"));
 
+  for (const width of [1440, 768, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+
+    await page.getByRole("heading", {
+      name: "Payments & billing"
+    }).waitFor();
+
+    const fits = await page.evaluate(() =>
+      document.documentElement.scrollWidth <= window.innerWidth
+    );
+
+    assert.ok(fits, `Page overflow at ${width}px`);
+
+    passed(`Responsive layout at ${width}px`);
+  }
+
+  await page.setViewportSize({ width: 1440, height: 900 });
   failDashboard = true;
 
   await page.goto(url("Admin"));

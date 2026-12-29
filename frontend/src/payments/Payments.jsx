@@ -152,11 +152,11 @@ function ReceiptContent({
 
       <Row label="Booking">{booking.id}</Row>
       <Row label="Booking start">
-  {booking.startDate?.slice(0, 10) || "Unavailable"}
+  {formatRentalDate(booking.startDate)}
     </Row>
 
     <Row label="Booking end">
-  {booking.endDate?.slice(0, 10) || "Unavailable"}
+  {formatRentalDate(booking.endDate)}
     </Row>
 
     <Row label="Pickup date">
@@ -180,7 +180,7 @@ function ReceiptContent({
         <Row
           key={record.id}
           label={[
-            record.date,
+            formatRentalDate(record.date),
             record.reference,
             record.method,
             record.paymentType,
@@ -193,7 +193,10 @@ function ReceiptContent({
       ))}
 
       <Row label="Recorded payments">{money(totals.paid)}</Row>
-      <Row label="Balance due">{money(totals.outstanding)}</Row>
+      <div className="bill-row bill-total">
+  <span>Balance due</span>
+  <strong>{money(totals.outstanding)}</strong>
+</div>
 
       <button
         type="button"
@@ -671,7 +674,7 @@ export default function Payments({
   );
   if (openDialog) return content;
   return (
-    <div className="ar-pay">
+    <div className="ar-pay" data-role={role}>
       {content}
       {modal && (
         <PaymentDialog
