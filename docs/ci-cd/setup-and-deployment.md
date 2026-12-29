@@ -1,4 +1,4 @@
-# AutoRent - Setup and Deployment Guide
+﻿# AutoRent - Setup and Deployment Guide
 
 ## Current Verification - 2026-12-28
 
@@ -268,3 +268,25 @@ shared concurrency control.
 ```powershell
 docker compose --env-file .env.production -p autorent-prod -f docker-compose.prod.yml up -d --build --wait
 ```
+
+## Local Production Recovery Verification - 2026-12-30
+
+| Verification | Observed Result | Status |
+|---|---|---|
+| Container networking | All three services connected to the production network | PASS |
+| MongoDB authentication | Unauthenticated collection access rejected | PASS |
+| Persistent storage | Original database volume preserved | PASS |
+| Record persistence | Temporary test record retained after MongoDB restart | PASS |
+| Test data cleanup | Temporary collection removed; original collections preserved | PASS |
+| Controlled backend failure | HTTP 502 returned by Nginx | PASS |
+| Manual service recovery | Backend restored successfully with HTTP 200 | PASS |
+| Frontend availability | HTTP 200 after recovery | PASS |
+| Payment endpoint protection | Unauthenticated request rejected with HTTP 401 | PASS |
+| Continuous integration | GitHub Actions pipeline #157 completed successfully | PASS |
+
+### Remaining Verification
+
+- External production deployment and HTTPS.
+- Automatic service recovery and graceful shutdown.
+- Deployment rollback verification.
+- Team approval for registry publishing and deployment.
