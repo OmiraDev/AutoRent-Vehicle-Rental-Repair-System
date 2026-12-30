@@ -232,12 +232,15 @@ const updateMaintenance = async (req, res) => {
             });
         }
 
-
-        if (updates.description !== undefined && !updates.description.trim()) {
+        if (
+            updates.description !== undefined &&
+            (typeof updates.description !== "string" || updates.description.trim() === "")
+        ) {
             return res.status(400).json({
-                message: "Description cannot be empty"
+                message: "Description must be a non-empty string"
             });
         }
+
 
         const overlapping = await Maintenance.findOne({
             _id: { $ne: id },
