@@ -3,6 +3,21 @@ const Maintenance = require("../models/Maintenance");
 
 const Vehicle = require("../models/Vehicle");
 
+const isValidDate = (dateString) => {
+    if (typeof dateString !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(dateString)) {
+        return false;
+    }
+
+    const [year, month, day] = dateString.split("-").map(Number);
+    const date = new Date(Date.UTC(year, month - 1, day));
+
+    return (
+        date.getUTCFullYear() === year &&
+        date.getUTCMonth() === month - 1 &&
+        date.getUTCDate() === day
+    );
+};
+
 // Create Maintenance
 const createMaintenance = async (req, res) => {
     try {
@@ -46,6 +61,12 @@ const createMaintenance = async (req, res) => {
         if (!vehicle) {
             return res.status(404).json({
                 message: "Vehicle not found"
+            });
+        }
+
+        if (!isValidDate(startDate) || !isValidDate(endDate)) {
+            return res.status(400).json({
+                message: "Invalid maintenance dates"
             });
         }
 
@@ -197,6 +218,15 @@ const updateMaintenance = async (req, res) => {
             if (req.body[field] !== undefined) {
                 updates[field] = req.body[field];
             }
+        }
+
+        if (
+            (updates.startDate !== undefined && !isValidDate(updates.startDate)) ||
+            (updates.endDate !== undefined && !isValidDate(updates.endDate))
+        ) {
+            return res.status(400).json({
+                message: "Invalid maintenance date range"
+            });
         }
 
         const start = new Date(updates.startDate ?? maintenance.startDate);
