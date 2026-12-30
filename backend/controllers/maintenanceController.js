@@ -18,6 +18,18 @@ const isValidDate = (dateString) => {
     );
 };
 
+const isValidCost = (cost) => {
+    return (
+        cost !== null &&
+        typeof cost !== "boolean" &&
+        cost !== "" &&
+        !(typeof cost === "string" && cost.trim() === "") &&
+        Number.isFinite(Number(cost)) &&
+        /^\d+(\.\d{1,2})?$/.test(String(cost)) &&
+        Number(cost) >= 0
+    );
+};
+
 // Create Maintenance
 const createMaintenance = async (req, res) => {
     try {
@@ -49,7 +61,7 @@ const createMaintenance = async (req, res) => {
             });
         }
 
-            
+
         if (!mongoose.Types.ObjectId.isValid(vehicleId)) {
             return res.status(400).json({
                 message: "Invalid vehicle ID"
@@ -70,7 +82,7 @@ const createMaintenance = async (req, res) => {
             });
         }
 
-        
+
 
         const start = new Date(startDate);
         const end = new Date(endDate);
@@ -87,15 +99,7 @@ const createMaintenance = async (req, res) => {
             });
         }
 
-        if (
-            cost === null ||
-            typeof cost === "boolean" ||
-            cost === "" ||
-            (typeof cost === "string" && cost.trim() === "") ||
-            !Number.isFinite(Number(cost)) ||
-            !(/^\d+(\.\d{1,2})?$/.test(String(cost))) ||
-            Number(cost) < 0
-        ) {
+        if (!isValidCost(cost)) {
             return res.status(400).json({
                 message: "Cost must be a valid non-negative number"
             });
@@ -239,12 +243,7 @@ const updateMaintenance = async (req, res) => {
         }
 
         if (updates.cost !== undefined) {
-            if (
-                updates.cost === null ||
-                !Number.isFinite(Number(updates.cost)) ||
-                !(/^\d+(\.\d{1,2})?$/.test(String(updates.cost))) ||
-                Number(updates.cost) < 0
-            ) {
+            if (!isValidCost(updates.cost)) {
                 return res.status(400).json({
                     message: "Cost must be a valid non-negative number"
                 });
@@ -252,6 +251,7 @@ const updateMaintenance = async (req, res) => {
 
             updates.cost = Number(updates.cost);
         }
+
 
         if (
             updates.type !== undefined &&
