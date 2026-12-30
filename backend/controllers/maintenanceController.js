@@ -362,7 +362,7 @@ const deleteMaintenance = async (req, res) => {
 };
 
 
-// Start Maintenance
+
 // Start Maintenance
 const startMaintenance = async (req, res) => {
     try {
@@ -377,11 +377,13 @@ const startMaintenance = async (req, res) => {
         const maintenance = await Maintenance.findOneAndUpdate(
             {
                 _id: id,
-                status: "Scheduled"
+                status: "Scheduled",
+                startDate: { $lte: new Date() }
             },
             {
                 $set: {
-                    status: "In Progress"
+                    status: "In Progress",
+                    startedAt: new Date()
                 }
             },
             {
@@ -431,7 +433,12 @@ const completeMaintenance = async (req, res) => {
         const maintenance = await Maintenance.findOneAndUpdate(
             {
                 _id: id,
-                status: "In Progress"
+                status: "In Progress",
+                startDate: { $lte: new Date() },
+                startedAt: {
+                    $ne: null,
+                    $lte: new Date()
+                }
             },
             {
                 $set: {
@@ -444,6 +451,8 @@ const completeMaintenance = async (req, res) => {
                 runValidators: true
             }
         );
+
+
 
         if (!maintenance) {
             const existing = await Maintenance.findById(id);
