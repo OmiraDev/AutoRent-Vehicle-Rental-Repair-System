@@ -224,6 +224,24 @@ const updateMaintenance = async (req, res) => {
             }
         }
 
+
+        const unsupportedFields = Object.keys(req.body || {}).filter(
+            field => !allowedFields.includes(field)
+        );
+
+        if (unsupportedFields.length > 0) {
+            return res.status(400).json({
+                message: `Unsupported update field(s): ${unsupportedFields.join(", ")}`
+            });
+        }
+
+
+        if (Object.keys(updates).length === 0) {
+            return res.status(400).json({
+                message: "At least one editable field is required"
+            });
+        }
+
         if (
             (updates.startDate !== undefined && !isValidDate(updates.startDate)) ||
             (updates.endDate !== undefined && !isValidDate(updates.endDate))
