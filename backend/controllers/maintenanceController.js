@@ -1,6 +1,8 @@
 const mongoose = require("mongoose");
 const Maintenance = require("../models/Maintenance");
 
+const Vehicle = require("../models/Vehicle");
+
 // Create Maintenance
 const createMaintenance = async (req, res) => {
     try {
@@ -17,13 +19,25 @@ const createMaintenance = async (req, res) => {
             return res.status(400).json({
                 message: "All required fields must be provided"
             });
+
         }
 
+            
         if (!mongoose.Types.ObjectId.isValid(vehicleId)) {
             return res.status(400).json({
                 message: "Invalid vehicle ID"
             });
         }
+
+        const vehicle = await Vehicle.findById(vehicleId);
+
+        if (!vehicle) {
+            return res.status(404).json({
+                message: "Vehicle not found"
+            });
+        }
+
+        
 
         const start = new Date(startDate);
         const end = new Date(endDate);
