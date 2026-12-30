@@ -56,6 +56,7 @@ const createMaintenance = async (req, res) => {
 
         if (
             cost === null ||
+            typeof cost === "boolean" ||
             cost === "" ||
             (typeof cost === "string" && cost.trim() === "") ||
             !Number.isFinite(Number(cost)) ||
