@@ -22,6 +22,12 @@ const createMaintenance = async (req, res) => {
 
         }
 
+        if (typeof type !== "string" || type.trim() === "") {
+            return res.status(400).json({
+                message: "Maintenance type must be a non-empty string"
+            });
+        }
+
             
         if (!mongoose.Types.ObjectId.isValid(vehicleId)) {
             return res.status(400).json({
