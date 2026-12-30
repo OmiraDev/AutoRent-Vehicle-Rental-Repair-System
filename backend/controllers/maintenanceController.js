@@ -422,31 +422,42 @@ const completeMaintenance = async (req, res) => {
     try {
         const { id } = req.params;
 
-        // Validate Maintenance ID
         if (!mongoose.Types.ObjectId.isValid(id)) {
             return res.status(400).json({
                 message: "Invalid maintenance ID"
             });
         }
 
-        const maintenance = await Maintenance.findById(id);
+        const maintenance = await Maintenance.findOneAndUpdate(
+            {
+                _id: id,
+                status: "In Progress"
+            },
+            {
+                $set: {
+                    status: "Completed",
+                    completedAt: new Date()
+                }
+            },
+            {
+                new: true,
+                runValidators: true
+            }
+        );
 
         if (!maintenance) {
-            return res.status(404).json({
-                message: "Maintenance record not found"
+            const existing = await Maintenance.findById(id);
+
+            if (!existing) {
+                return res.status(404).json({
+                    message: "Maintenance record not found"
+                });
+            }
+
+            return res.status(409).json({
+                message: "Maintenance is no longer in progress"
             });
         }
-
-        if (maintenance.status !== "In Progress") {
-            return res.status(400).json({
-                message: "Only ongoing maintenance can be completed"
-            });
-        }
-
-        maintenance.status = "Completed";
-        maintenance.completedAt = new Date();
-
-        await maintenance.save();
 
         return res.status(200).json({
             message: "Maintenance completed successfully",
@@ -465,29 +476,41 @@ const cancelMaintenance = async (req, res) => {
     try {
         const { id } = req.params;
 
-        // Validate Maintenance ID
         if (!mongoose.Types.ObjectId.isValid(id)) {
             return res.status(400).json({
                 message: "Invalid maintenance ID"
             });
         }
 
-        const maintenance = await Maintenance.findById(id);
+        const maintenance = await Maintenance.findOneAndUpdate(
+            {
+                _id: id,
+                status: { $in: ["Scheduled", "In Progress"] }
+            },
+            {
+                $set: {
+                    status: "Cancelled"
+                }
+            },
+            {
+                new: true,
+                runValidators: true
+            }
+        );
 
         if (!maintenance) {
-            return res.status(404).json({
-                message: "Maintenance record not found"
+            const existing = await Maintenance.findById(id);
+
+            if (!existing) {
+                return res.status(404).json({
+                    message: "Maintenance record not found"
+                });
+            }
+
+            return res.status(409).json({
+                message: "This maintenance can no longer be cancelled"
             });
         }
-
-        if (!["Scheduled", "In Progress"].includes(maintenance.status)) {
-            return res.status(400).json({
-                message: "This maintenance cannot be cancelled"
-            });
-        }
-
-        maintenance.status = "Cancelled";
-        await maintenance.save();
 
         return res.status(200).json({
             message: "Maintenance cancelled successfully",
@@ -500,7 +523,6 @@ const cancelMaintenance = async (req, res) => {
         });
     }
 };
-
 
 
 module.exports = {
