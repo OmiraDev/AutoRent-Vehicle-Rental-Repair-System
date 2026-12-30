@@ -1,4 +1,12 @@
-﻿jest.mock("../models/Booking", () => ({
+﻿jest.mock("../services/bookingDatabaseLockService", () => ({
+    withDatabaseBookingLock: jest.fn()
+}));
+
+const {
+    withDatabaseBookingLock
+} = require("../services/bookingDatabaseLockService");
+
+jest.mock("../models/Booking", () => ({
     create: jest.fn(),
     findOne: jest.fn(),
     findOneAndUpdate: jest.fn()
@@ -102,6 +110,7 @@ function staffRequest() {
 describe("Booking Defensive Edge Cases", () => {
     beforeEach(() => {
         jest.resetAllMocks();
+        withDatabaseBookingLock.mockImplementation((id, operation) => operation());
 
         Vehicle.findById.mockResolvedValue({
             _id: vehicleId,

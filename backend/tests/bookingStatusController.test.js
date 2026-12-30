@@ -1,4 +1,12 @@
-﻿const express = require("express");
+﻿jest.mock("../services/bookingDatabaseLockService", () => ({
+    withDatabaseBookingLock: jest.fn()
+}));
+
+const {
+    withDatabaseBookingLock
+} = require("../services/bookingDatabaseLockService");
+
+const express = require("express");
 const request = require("supertest");
 
 jest.mock("../models/Booking", () => ({
@@ -56,6 +64,7 @@ describe("Booking Status Controller", () => {
 
     beforeEach(() => {
         jest.resetAllMocks();
+        withDatabaseBookingLock.mockImplementation((id, operation) => operation());
 
         authenticatedUser = {
             _id: staffId,
@@ -102,6 +111,42 @@ describe("Booking Status Controller", () => {
 
     afterEach(() => {
         jest.restoreAllMocks();
+    });
+
+    test("rejects busy database lock without changing status", async () => {
+        const error = new Error("Vehicle lock busy");
+        error.code = "BOOKING_LOCK_BUSY";
+
+        withDatabaseBookingLock.mockRejectedValueOnce(error);
+
+        const response = await request(app)
+            .patch(endpoint)
+            .send({ status: "Approved" });
+
+        expect(response.status).toBe(503);
+        expect(response.body.success).toBe(false);
+
+        expect(Booking.findOneAndUpdate)
+            .not.toHaveBeenCalled();
+    });
+
+    test("handles lock release failure before sending response", async () => {
+        withDatabaseBookingLock.mockImplementationOnce(
+            async (id, operation) => {
+                await operation();
+                throw new Error("Lock release failed");
+            }
+        );
+
+        const response = await request(app)
+            .patch(endpoint)
+            .send({ status: "Approved" });
+
+        expect(response.status).toBe(500);
+        expect(response.body.success).toBe(false);
+
+        expect(Booking.findOneAndUpdate)
+            .toHaveBeenCalledTimes(1);
     });
 
     test("staff approves a pending booking", async () => {
@@ -418,6 +463,9 @@ describe("Booking Status Controller", () => {
 });
 
 describe("Vehicle Booking Lock", () => {
+    beforeEach(() => {
+        withDatabaseBookingLock.mockImplementation((id, operation) => operation());
+    });
     test("serializes same-vehicle operations and releases after failure", async () => {
         const events = [];
         let releaseFirst;
