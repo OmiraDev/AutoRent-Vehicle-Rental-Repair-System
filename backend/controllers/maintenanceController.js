@@ -60,6 +60,7 @@ const createMaintenance = async (req, res) => {
             cost === "" ||
             (typeof cost === "string" && cost.trim() === "") ||
             !Number.isFinite(Number(cost)) ||
+            !(/^\d+(\.\d{1,2})?$/.test(String(cost))) ||
             Number(cost) < 0
         ) {
             return res.status(400).json({
@@ -199,6 +200,7 @@ const updateMaintenance = async (req, res) => {
             if (
                 updates.cost === null ||
                 !Number.isFinite(Number(updates.cost)) ||
+                !(/^\d+(\.\d{1,2})?$/.test(String(updates.cost))) ||
                 Number(updates.cost) < 0
             ) {
                 return res.status(400).json({
