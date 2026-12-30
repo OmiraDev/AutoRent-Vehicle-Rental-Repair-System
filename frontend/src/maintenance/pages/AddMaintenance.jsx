@@ -68,6 +68,11 @@ function AddMaintenance({ onBack }) {
       return;
     }
 
+    if (!/^\d+(\.\d{1,2})?$/.test(formData.cost)) {
+      setError("Cost can have a maximum of two decimal places.");
+      return;
+    }
+
     try {
       setSaving(true);
 
