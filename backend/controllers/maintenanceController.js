@@ -54,7 +54,11 @@ const createMaintenance = async (req, res) => {
             });
         }
 
-        if (!Number.isFinite(Number(cost)) || Number(cost) < 0) {
+        if (
+            cost === null ||
+            !Number.isFinite(Number(cost)) ||
+            Number(cost) < 0
+        ) {
             return res.status(400).json({
                 message: "Cost must be a valid non-negative number"
             });
@@ -189,7 +193,11 @@ const updateMaintenance = async (req, res) => {
         }
 
         if (updates.cost !== undefined) {
-            if (!Number.isFinite(Number(updates.cost)) || Number(updates.cost) < 0) {
+            if (
+                updates.cost === null ||
+                !Number.isFinite(Number(updates.cost)) ||
+                Number(updates.cost) < 0
+            ) {
                 return res.status(400).json({
                     message: "Cost must be a valid non-negative number"
                 });
