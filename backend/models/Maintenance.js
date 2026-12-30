@@ -30,6 +30,11 @@ const maintenanceSchema = new mongoose.Schema(
             required: true
         },
 
+        startedAt: {
+            type: Date,
+            default: null
+        },
+
         completedAt: {
             type: Date,
             default: null
