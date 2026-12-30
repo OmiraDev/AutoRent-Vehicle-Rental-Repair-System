@@ -361,34 +361,48 @@ const deleteMaintenance = async (req, res) => {
     }
 };
 
+
+// Start Maintenance
 // Start Maintenance
 const startMaintenance = async (req, res) => {
     try {
         const { id } = req.params;
 
-        // Validate Maintenance ID
         if (!mongoose.Types.ObjectId.isValid(id)) {
             return res.status(400).json({
                 message: "Invalid maintenance ID"
             });
         }
 
-        const maintenance = await Maintenance.findById(id);
+        const maintenance = await Maintenance.findOneAndUpdate(
+            {
+                _id: id,
+                status: "Scheduled"
+            },
+            {
+                $set: {
+                    status: "In Progress"
+                }
+            },
+            {
+                new: true,
+                runValidators: true
+            }
+        );
 
         if (!maintenance) {
-            return res.status(404).json({
-                message: "Maintenance record not found"
+            const existing = await Maintenance.findById(id);
+
+            if (!existing) {
+                return res.status(404).json({
+                    message: "Maintenance record not found"
+                });
+            }
+
+            return res.status(409).json({
+                message: "Maintenance is no longer scheduled"
             });
         }
-
-        if (maintenance.status !== "Scheduled") {
-            return res.status(400).json({
-                message: "Only scheduled maintenance can be started"
-            });
-        }
-
-        maintenance.status = "In Progress";
-        await maintenance.save();
 
         return res.status(200).json({
             message: "Maintenance started successfully",
@@ -401,6 +415,7 @@ const startMaintenance = async (req, res) => {
         });
     }
 };
+
 
 // Complete Maintenance
 const completeMaintenance = async (req, res) => {
