@@ -50,8 +50,13 @@ function EditMaintenance({ onBack, maintenanceRecord, onUpdate }) {
       return;
     }
 
-    if (formData.cost === "" || !Number.isFinite(Number(formData.cost)) || Number(formData.cost) < 0) {
-      setError("Please enter a valid maintenance cost.");
+    if (
+      formData.cost === "" ||
+      !Number.isFinite(Number(formData.cost)) ||
+      !/^\d+(\.\d{1,2})?$/.test(String(formData.cost)) ||
+      Number(formData.cost) < 0
+    ) {
+      setError("Please enter a valid maintenance cost (up to two decimal places).");
       return;
     }
 
