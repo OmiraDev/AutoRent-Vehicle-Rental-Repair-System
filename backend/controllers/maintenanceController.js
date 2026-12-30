@@ -28,6 +28,12 @@ const createMaintenance = async (req, res) => {
             });
         }
 
+        if (typeof description !== "string" || description.trim() === "") {
+            return res.status(400).json({
+                message: "Maintenance description must be a non-empty string"
+            });
+        }
+
             
         if (!mongoose.Types.ObjectId.isValid(vehicleId)) {
             return res.status(400).json({
