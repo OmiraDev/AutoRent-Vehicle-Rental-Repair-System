@@ -165,7 +165,7 @@ Independent verification is complete for the tested
 implementation. Shared application integration and
 production deployment are not yet complete.
 
-## Current Verification - 2026-12-28
+## Historical Verification - 2026-12-28
 
 - Full audit and successful CI baseline: ef74a8e
 - UI complexity refactor and local frontend verification: e1ad963
@@ -217,5 +217,88 @@ Shared JWT authentication, application routing, currency
 agreement, WebSockets, production deployment, integrated
 system testing and final assessment submissions remain pending.
 
-Earlier verification records below are historical evidence.
-See docs/testing/payment-final-verification.md for details.
+## Latest Regression Verification - 2026-12-30
+
+Tested implementation: ce9f468
+Branch: feature/payment-management
+
+| Verification | Result |
+|---|---|
+| Backend test suites | 14/14 passed |
+| Backend automated tests | 153/153 passed |
+| Frontend automated tests | 77/77 passed |
+| MongoDB integration checks | 16/16 passed |
+| Browser fixture checks | 15/15 passed |
+| Total recorded checks | 261/261 passed |
+| ESLint | Passed |
+| Frontend build | Passed |
+| Docker runtime | Passed |
+| Unauthorized payment access | HTTP 401 |
+| Backend production vulnerabilities | 0 reported |
+| Frontend dependency vulnerabilities | 0 reported |
+| Backend development dependency findings | 18 moderate |
+
+The regression checks completed successfully.
+Deprecated Mongoose update options have been replaced,
+and standalone preview files have been removed.
+
+The previous coverage percentages remain historical
+results until coverage is measured again.
+
+Further verification is required after shared authentication,
+routing, rental and WebSocket integration.
+
+Detailed evidence is available in payment-integration.md.
+### Latest Continuous Integration Evidence
+
+- Workflow: GitHub Actions pipeline #159
+- Documentation commit: ad61aca
+- Result: Successful
+
+https://github.com/OmiraDev/AutoRent-Vehicle-Rental-Repair-System/actions/runs/52630340084
+
+Independent payment module verification is successful.
+Full integrated application testing remains pending.
+## Latest Payment Backend Coverage - 2026-12-30
+
+Tested implementation: ce9f468
+
+| Metric | Previous | Latest |
+|---|---|---|
+| Statements | 91.89% | 92.49% |
+| Branches | 86.26% | 86.83% |
+| Functions | 100% | 100% |
+| Lines | 91.87% | 92.50% |
+
+### Coverage by Component
+
+| Component | Statements | Branches | Functions | Lines |
+|---|---|---|---|---|
+| paymentController.js | 91.26% | 86.13% | 100% | 91.23% |
+| paymentDashboardController.js | 96.72% | 86.44% | 100% | 96.66% |
+| Payment.js | 100% | 100% | 100% | 100% |
+| paymentRoutes.js | 100% | 100% | 100% | 100% |
+| paymentService.js | 89.36% | 89.36% | 100% | 89.36% |
+
+All 153 automated backend tests passed across 14 test suites.
+
+Statement, branch and line coverage improved compared
+with the previous verification. Function coverage
+remained at 100%.
+
+These results apply to the selected payment backend
+components, not the entire AutoRent application.
+Some execution paths remain uncovered.
+### Latest Static Analysis
+
+| Verification | Result |
+|---|---|
+| Frontend ESLint | Passed |
+| Payment frontend complexity threshold | 15 |
+| Complexity warnings | 0 |
+| Static analysis exit code | 0 |
+| HTML coverage report | Generated |
+| JSON coverage summary | Generated |
+
+The selected payment frontend components passed
+static analysis without warnings or errors.
