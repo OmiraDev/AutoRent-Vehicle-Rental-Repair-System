@@ -380,3 +380,132 @@ async function updateBookingDates(req, res) {
 }
 
 module.exports.updateBookingDates = updateBookingDates;
+
+// GET /api/bookings/availability
+async function getBookingAvailability(req, res) {
+    const userId = String(
+        req.user?._id ?? req.user?.id ?? ""
+    );
+
+    if (!/^[a-fA-F0-9]{24}$/.test(userId)) {
+        return res.status(401).json({
+            success: false,
+            message: "Authentication required"
+        });
+    }
+
+    if (!["Customer", "Staff", "Admin"].includes(req.user.role)) {
+        return res.status(403).json({
+            success: false,
+            message: "Access denied"
+        });
+    }
+
+    let input;
+
+    try {
+        input = validateBookingInput(req.query);
+    } catch (error) {
+        return res.status(400).json({
+            success: false,
+            message: error.message
+        });
+    }
+
+    try {
+        const {
+            vehicleId,
+            startDate,
+            endDate
+        } = input;
+
+        // Check actual database availability
+        const availability = await checkVehicleAvailability(
+            vehicleId,
+            startDate,
+            endDate
+        );
+
+        if (!availability.available) {
+            if (availability.reason === "Vehicle not found") {
+                return res.status(404).json({
+                    success: false,
+                    message: "Vehicle not found"
+                });
+            }
+
+            return res.status(200).json({
+                success: true,
+                data: {
+                    available: false,
+                    reason: availability.reason
+                }
+            });
+        }
+
+        const vehicle = await Vehicle.findById(vehicleId);
+
+        if (!vehicle) {
+            return res.status(404).json({
+                success: false,
+                message: "Vehicle not found"
+            });
+        }
+
+        if (vehicle.status !== "Available") {
+            return res.status(200).json({
+                success: true,
+                data: {
+                    available: false,
+                    reason: "Vehicle is not available"
+                }
+            });
+        }
+
+        const durationDays = calculateBookingDuration(
+            startDate,
+            endDate
+        );
+
+        const dailyRateCents = toCents(vehicle.dailyRate);
+
+        const totalCents = calculateBookingCost(
+            durationDays,
+            dailyRateCents
+        );
+
+        const estimatedCost = totalCents / 100;
+
+        if (toCents(estimatedCost) !== totalCents) {
+            throw new Error("Booking price exceeds safe precision");
+        }
+
+        return res.status(200).json({
+            success: true,
+            data: {
+                available: true,
+                reason: "Vehicle is available",
+                vehicleId,
+                startDate: startDate.toISOString().slice(0, 10),
+                endDate: endDate.toISOString().slice(0, 10),
+                durationDays,
+                dailyRate: vehicle.dailyRate,
+                estimatedCost,
+                currency: "LKR"
+            }
+        });
+
+    } catch (error) {
+        console.error(
+            "Booking availability check failed:",
+            error.message
+        );
+
+        return res.status(500).json({
+            success: false,
+            message: "Failed to check booking availability"
+        });
+    }
+}
+
+module.exports.getBookingAvailability = getBookingAvailability;

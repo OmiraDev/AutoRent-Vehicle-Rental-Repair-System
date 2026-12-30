@@ -3,7 +3,8 @@ const request = require("supertest");
 
 jest.mock("../controllers/bookingController", () => ({
     createBooking: jest.fn(),
-    updateBookingDates: jest.fn()
+    updateBookingDates: jest.fn(),
+    getBookingAvailability: jest.fn()
 }));
 
 jest.mock("../controllers/bookingReadController", () => ({
@@ -21,7 +22,8 @@ jest.mock("../controllers/bookingDeleteController", () => ({
 
 const {
     createBooking,
-    updateBookingDates
+    updateBookingDates,
+    getBookingAvailability
 } = require("../controllers/bookingController");
 
 const {
@@ -45,6 +47,12 @@ const userId = "507f1f77bcf86cd799439011";
 const bookingId = "507f1f77bcf86cd799439012";
 
 const routeCases = [
+    [
+        "get",
+        "/api/bookings/availability",
+        getBookingAvailability,
+        "getBookingAvailability"
+    ],
     [
         "post",
         "/api/bookings",
