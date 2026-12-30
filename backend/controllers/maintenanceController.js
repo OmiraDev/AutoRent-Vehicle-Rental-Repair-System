@@ -223,11 +223,15 @@ const updateMaintenance = async (req, res) => {
             updates.cost = Number(updates.cost);
         }
 
-        if (updates.type !== undefined && !updates.type.trim()) {
+        if (
+            updates.type !== undefined &&
+            (typeof updates.type !== "string" || updates.type.trim() === "")
+        ) {
             return res.status(400).json({
-                message: "Maintenance type cannot be empty"
+                message: "Maintenance type must be a non-empty string"
             });
         }
+
 
         if (updates.description !== undefined && !updates.description.trim()) {
             return res.status(400).json({
