@@ -99,6 +99,7 @@ describe("Booking Creation Controller", () => {
             vehicleId,
             startDate: new Date(validBody.startDate),
             endDate: new Date(validBody.endDate),
+            dailyRateSnapshot: 5000,
             totalAmount: 15000,
             status: "Pending"
         });
@@ -168,6 +169,7 @@ describe("Booking Creation Controller", () => {
 
     test.each([
         ["customerId", "507f1f77bcf86cd799439099"],
+        ["dailyRateSnapshot", 1],
         ["totalAmount", 1],
         ["status", "Approved"]
     ])("rejects client-controlled %s", async (field, value) => {

@@ -1,4 +1,12 @@
-﻿const express = require("express");
+﻿jest.mock("../services/bookingDatabaseLockService", () => ({
+    withDatabaseBookingLock: jest.fn()
+}));
+
+const {
+    withDatabaseBookingLock
+} = require("../services/bookingDatabaseLockService");
+
+const express = require("express");
 const request = require("supertest");
 
 jest.mock("../models/Booking", () => ({
@@ -35,6 +43,7 @@ describe("Booking Delete Controller", () => {
 
     beforeEach(() => {
         jest.resetAllMocks();
+        withDatabaseBookingLock.mockImplementation((id, operation) => operation());
 
         authenticatedUser = {
             _id: customerId,
@@ -72,6 +81,40 @@ describe("Booking Delete Controller", () => {
 
     afterEach(() => {
         jest.restoreAllMocks();
+    });
+
+    test("rejects busy database lock without deleting booking", async () => {
+        const error = new Error("Vehicle lock busy");
+        error.code = "BOOKING_LOCK_BUSY";
+
+        withDatabaseBookingLock.mockRejectedValueOnce(error);
+
+        const response = await request(app)
+            .delete(endpoint);
+
+        expect(response.status).toBe(503);
+        expect(response.body.success).toBe(false);
+
+        expect(Booking.findOneAndDelete)
+            .not.toHaveBeenCalled();
+    });
+
+    test("handles lock release failure before deletion response", async () => {
+        withDatabaseBookingLock.mockImplementationOnce(
+            async (id, operation) => {
+                await operation();
+                throw new Error("Lock release failed");
+            }
+        );
+
+        const response = await request(app)
+            .delete(endpoint);
+
+        expect(response.status).toBe(500);
+        expect(response.body.success).toBe(false);
+
+        expect(Booking.findOneAndDelete)
+            .toHaveBeenCalledTimes(1);
     });
 
     test.each(["Pending", "Cancelled"])(

@@ -61,14 +61,15 @@ async function deleteBooking(req, res) {
             });
         }
 
-        return await withVehicleBookingLock(
+        const result = await withVehicleBookingLock(
             initialBooking.vehicleId,
             async () => {
+                const reply = (status, body) => ({ status, body });
                 // Reload booking after obtaining the lock
                 const booking = await Booking.findOne(filter);
 
                 if (!booking) {
-                    return res.status(404).json({
+                    return reply(404, {
                         success: false,
                         message: "Booking not found"
                     });
@@ -78,7 +79,7 @@ async function deleteBooking(req, res) {
                     String(booking.vehicleId) !==
                     String(initialBooking.vehicleId)
                 ) {
-                    return res.status(409).json({
+                    return reply(409, {
                         success: false,
                         message: "Booking changed. Please try again"
                     });
@@ -90,7 +91,7 @@ async function deleteBooking(req, res) {
                         booking.status
                     )
                 ) {
-                    return res.status(409).json({
+                    return reply(409, {
                         success: false,
                         message:
                             "Only pending or cancelled bookings can be deleted"
@@ -105,7 +106,7 @@ async function deleteBooking(req, res) {
                     ]);
 
                 if (linkedRental || linkedPayment) {
-                    return res.status(409).json({
+                    return reply(409, {
                         success: false,
                         message:
                             "Booking has linked rental or payment records"
@@ -125,18 +126,30 @@ async function deleteBooking(req, res) {
                     });
 
                 if (!deletedBooking) {
-                    return res.status(409).json({
+                    return reply(409, {
                         success: false,
                         message:
                             "Booking changed. Please refresh and try again"
                     });
                 }
 
-                return res.status(204).end();
+                return reply(204);
             }
         );
+        if (result.status === 204) {
+            return res.status(204).end();
+        }
+
+        return res.status(result.status).json(result.body);
 
     } catch (error) {
+        if (error?.code === "BOOKING_LOCK_BUSY") {
+            return res.status(503).json({
+                success: false,
+                message: "Vehicle booking operation is busy. Please try again."
+            });
+        }
+
         console.error("Booking deletion failed:", error.message);
 
         return res.status(500).json({
