@@ -139,6 +139,7 @@ async function createBooking(req, res) {
             vehicleId,
             startDate,
             endDate,
+            dailyRateSnapshot: vehicle.dailyRate,
             totalAmount,
             status: "Pending"
         });
@@ -331,6 +332,9 @@ async function updateBookingDates(req, res) {
             status: "Pending",
             startDate: booking.startDate,
             endDate: booking.endDate,
+            dailyRateSnapshot: booking.dailyRateSnapshot === undefined
+                ? { $exists: false }
+                : booking.dailyRateSnapshot,
             totalAmount: booking.totalAmount,
             updatedAt: booking.updatedAt
         };
@@ -338,6 +342,7 @@ async function updateBookingDates(req, res) {
         // Validate the updated Mongoose document
         booking.startDate = startDate;
         booking.endDate = endDate;
+        booking.dailyRateSnapshot = vehicle.dailyRate;
         booking.totalAmount = totalAmount;
 
         await booking.validate();
@@ -348,6 +353,7 @@ async function updateBookingDates(req, res) {
                 $set: {
                     startDate,
                     endDate,
+                    dailyRateSnapshot: vehicle.dailyRate,
                     totalAmount
                 }
             },

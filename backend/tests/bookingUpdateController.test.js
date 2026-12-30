@@ -144,6 +144,7 @@ describe("Booking Update Controller", () => {
                 status: "Pending",
                 startDate: originalStart,
                 endDate: originalEnd,
+                dailyRateSnapshot: { $exists: false },
                 totalAmount: 15000,
                 updatedAt: originalUpdatedAt
             },
@@ -151,6 +152,7 @@ describe("Booking Update Controller", () => {
                 $set: {
                     startDate: new Date(validBody.startDate),
                     endDate: new Date(validBody.endDate),
+                    dailyRateSnapshot: 5000,
                     totalAmount: 20000
                 }
             },
@@ -195,6 +197,7 @@ describe("Booking Update Controller", () => {
     });
 
     test.each([
+        ["dailyRateSnapshot", 1],
         ["totalAmount", 1],
         ["status", "Approved"],
         ["customerId", "507f1f77bcf86cd799439099"]
@@ -327,6 +330,41 @@ describe("Booking Update Controller", () => {
 
         expect(response.status).toBe(409);
         expect(Booking.findOneAndUpdate).not.toHaveBeenCalled();
+    });
+
+    test("reprices an existing booking snapshot using the current vehicle rate", async () => {
+        booking.dailyRateSnapshot = 5000;
+
+        Vehicle.findById.mockResolvedValue({
+            _id: vehicleId,
+            status: "Available",
+            dailyRate: 6000
+        });
+
+        const response = await request(app)
+            .patch(endpoint)
+            .send(validBody);
+
+        expect(response.status).toBe(200);
+        expect(response.body.data.dailyRateSnapshot).toBe(6000);
+        expect(response.body.data.totalAmount).toBe(24000);
+
+        expect(Booking.findOneAndUpdate).toHaveBeenCalledWith(
+            expect.objectContaining({
+                dailyRateSnapshot: 5000,
+                totalAmount: 15000,
+                status: "Pending"
+            }),
+            {
+                $set: {
+                    startDate: new Date(validBody.startDate),
+                    endDate: new Date(validBody.endDate),
+                    dailyRateSnapshot: 6000,
+                    totalAmount: 24000
+                }
+            },
+            { new: true }
+        );
     });
 
     test("recalculates decimal prices correctly", async () => {

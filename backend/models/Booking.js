@@ -1,4 +1,4 @@
-const mongoose = require("mongoose");
+﻿const mongoose = require("mongoose");
 
 const bookingSchema = new mongoose.Schema(
     {
@@ -27,6 +27,34 @@ const bookingSchema = new mongoose.Schema(
                     return value > this.startDate;
                 },
                 message: "End date must be after start date"
+            }
+        },
+
+        // Daily rental price captured when the booking is priced.
+        // Stored in LKR. Optional for existing legacy bookings.
+        dailyRateSnapshot: {
+            type: Number,
+            min: 0.01,
+            validate: {
+                validator: function (value) {
+                    if (
+                        typeof value !== "number" ||
+                        !Number.isFinite(value) ||
+                        value <= 0 ||
+                        !/^\d+(\.\d{1,2})?$/.test(String(value))
+                    ) {
+                        return false;
+                    }
+
+                    const [whole, decimal = ""] = String(value).split(".");
+
+                    const cents =
+                        Number(whole) * 100 +
+                        Number(decimal.padEnd(2, "0"));
+
+                    return Number.isSafeInteger(cents) && cents > 0;
+                },
+                message: "Invalid daily rate snapshot"
             }
         },
 
