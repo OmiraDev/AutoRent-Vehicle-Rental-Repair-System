@@ -157,7 +157,7 @@ describe("Booking Update Controller", () => {
                 }
             },
             {
-                new: true
+                returnDocument: "after"
             }
         );
     });
@@ -363,7 +363,7 @@ describe("Booking Update Controller", () => {
                     totalAmount: 24000
                 }
             },
-            { new: true }
+            { returnDocument: "after" }
         );
     });
 

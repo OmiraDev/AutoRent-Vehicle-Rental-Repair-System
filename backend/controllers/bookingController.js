@@ -358,7 +358,7 @@ async function updateBookingDates(req, res) {
                 }
             },
             {
-                new: true
+                returnDocument: "after"
             }
         );
 

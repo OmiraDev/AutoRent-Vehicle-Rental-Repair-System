@@ -204,7 +204,7 @@ async function updateBookingStatus(req, res) {
                             }
                         },
                         {
-                            new: true,
+                            returnDocument: "after",
                             runValidators: true
                         }
                     );

@@ -134,7 +134,7 @@ describe("Booking Status Controller", () => {
                 }
             },
             {
-                new: true,
+                returnDocument: "after",
                 runValidators: true
             }
         );
