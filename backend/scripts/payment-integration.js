@@ -82,7 +82,7 @@ async function run() {
             brand: "Toyota",
             model: "Aqua",
             year: 2020,
-            type: "Car",
+            type: "Hatchback",
             transmission: "Automatic",
             dailyRate: 500,
             mileage: 10000
