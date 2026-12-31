@@ -124,5 +124,21 @@ describe("Payment Confirmation API Tests", () => {
         expect(Payment.findOneAndUpdate)
             .not.toHaveBeenCalled();
     });
+    test("Reject payment changed before confirmation", async () => {
+        Payment.findOneAndUpdate.mockResolvedValue(null);
 
+        await confirmPayment(req, res);
+
+        expect(res.status).toHaveBeenCalledWith(409);
+    });
+
+    test("Handle confirmation database failure", async () => {
+        Payment.findOneAndUpdate.mockRejectedValueOnce(
+            new Error("Database operation failed")
+        );
+
+        await confirmPayment(req, res);
+
+        expect(res.status).toHaveBeenCalledWith(500);
+    });
 });

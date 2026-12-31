@@ -2,7 +2,7 @@
 
 Owner: Member 05
 Branch: feature/payment-management
-Verified implementation: 690e9b7
+Regression-tested implementation: ce9f468
 
 ## Base URL
 
@@ -135,6 +135,12 @@ The response contains:
 Booking summaries include id, vehicle, registrationNumber,
 customer, status, rentalStatus, rental and late.
 
+Booking summaries also include startDate, endDate,
+pickupDate, expectedReturnDate and actualReturnDate.
+
+Available dates are returned as ISO 8601 strings.
+Missing dates are returned as null.
+
 Payment records include id, bookingId, amount, paymentType,
 method, reference, status and date.
 
@@ -145,7 +151,13 @@ Void reasons are omitted from customer responses.
 The response contains currency, unit, booking, records
 and totals.
 
+The booking object includes the same booking and rental
+date fields as the dashboard response.
+
 Totals contain rental, late, billed, paid and outstanding.
+
+Late fees are included only for completed rentals.
+Dashboard and receipt responses use Cache-Control: no-store.
 
 Only Recorded payments reduce the outstanding balance.
 Voided payments are excluded from the paid total.
@@ -183,13 +195,24 @@ Confirm the lateFee monetary storage unit.
 
 Member 05:
 Verify authenticated CRUD, balance, receipt and persistence
-in the integrated application. Remove standalone preview
-files only after the original payment page works.
+in the integrated application. Standalone preview files have been removed from the payment branch.
+
+## Remaining Integration Requirements
+
+- Connect shared JWT authentication to payment routes.
+- Connect PaymentPage to the shared application layout and routing.
+- Confirm booking and rental currency storage units.
+- Integrate actual rental completion and late fee calculation.
+- Integrate authenticated WebSocket payment notifications.
+- Verify customer-specific notification delivery.
+- Complete authenticated end-to-end application testing.
+- Verify multi-instance concurrency protection.
+
+These requirements remain pending team integration and verification.
 
 ## Deployment Consideration
 
-Confirmation processing currently uses an in-process
-booking lock. Multi-instance deployment requires a shared
+Payment creation, editing and confirmation use an in-process booking lock. Multi-instance deployment requires a shared
 concurrency strategy and additional verification.
 
 No real card charges or payment gateway transactions
@@ -197,12 +220,21 @@ are processed by this module.
 
 ## Testing Evidence
 
-Latest verified feature commit: 690e9b7
+Regression-tested feature commit: ce9f468
 
-Backend tests: 122 passed.
-Frontend tests: 62 passed.
+Backend tests: 153/153 passed across 14 suites.
+Frontend tests: 77/77 passed.
 
-GitHub Actions:
+MongoDB integration checks: 16/16 passed.
+Browser fixture checks: 15/15 passed.
+Total recorded checks: 261/261 passed.
+
+Regression verification date: 2026-12-30.
+
+Browser fixture checks do not represent full authenticated
+end-to-end testing of the integrated application.
+
+Historical GitHub Actions evidence:
 https://github.com/OmiraDev/AutoRent-Vehicle-Rental-Repair-System/actions/runs/52270027324
 
 https://github.com/OmiraDev/AutoRent-Vehicle-Rental-Repair-System/actions/runs/52270036363

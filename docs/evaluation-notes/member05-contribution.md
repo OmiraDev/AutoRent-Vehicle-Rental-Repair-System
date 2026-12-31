@@ -1,6 +1,6 @@
 # Member 05 - Individual Contribution Evidence
 
-## Current Verification - 2026-12-28
+## Historical Verification - 2026-12-28
 
 - Full audit and successful CI baseline: ef74a8e
 - UI complexity refactor and local frontend verification: e1ad963
@@ -246,3 +246,85 @@ The booking lock protects concurrent payment creation,
 editing and confirmation within one backend process.
 Multiple backend instances require database-level or
 shared concurrency control.
+## Planned vs Delivered Features
+
+| Planned feature | Delivered outcome | Status |
+|---|---|---|
+| Payment CRUD | Payment creation, retrieval, editing and deletion | Completed |
+| Payment lifecycle | Confirmation and voiding operations | Completed |
+| Billing and balance | Integer-cent calculations and overpayment prevention | Completed |
+| Payment security | Controller-level role and ownership checks | Independently verified |
+| Payment interface | React forms, payment history and filtering | Implemented |
+| Printable receipts | Receipt data and print layout | Fixture-tested |
+| Database integration | MongoDB payment operations and test isolation | Verified |
+| Automated testing | Backend, frontend and browser fixture tests | Completed |
+| CI pipeline | Automated testing, audits and builds | Verified |
+| Production Docker | Separate images and production Compose configuration | Locally verified |
+| Shared JWT authentication | Integration with shared authentication | Pending |
+| Application routing | Shared navigation and dashboard integration | Pending |
+| WebSocket notifications | Authorized real-time payment events | Pending |
+| Rental integration | Actual completion and late fee workflow | Pending |
+| Production deployment | External hosting, HTTPS and automated deployment | Pending |
+| Final acceptance testing | Integrated system testing and student UAT | Pending |
+
+The payment module has been implemented and tested
+independently. Shared integration and external deployment
+are required before the full system can be considered complete.
+## Latest Individual Contribution Summary
+
+Member: Thisen (Member 05)
+
+| Contribution area | Work completed |
+|---|---|
+| Backend development | Payment APIs, validation, billing and payment lifecycle operations |
+| Frontend development | Payment interface, forms, history, filtering and printable receipts |
+| Security | Role restrictions, ownership validation and overpayment prevention |
+| Testing | Automated tests, browser fixtures and MongoDB integration checks |
+| DevOps | CI workflow improvements and production Docker configuration |
+| Reliability | Database persistence testing and manual service recovery verification |
+| Documentation | Requirements, architecture, workflows, data models, design principles and installation guidance |
+
+### Latest Verification Evidence
+
+| Verification | Result |
+|---|---|
+| Backend tests | 153/153 passed |
+| Frontend tests | 77/77 passed |
+| MongoDB integration | 16/16 passed |
+| Browser fixture checks | 15/15 passed |
+| Total recorded checks | 261/261 passed |
+| Payment backend line coverage | 92.50% |
+| Payment backend branch coverage | 86.83% |
+| Payment backend function coverage | 100% |
+| Static analysis | Passed |
+| CI pipeline #159 | Passed |
+
+### Contribution Branches
+
+- feature/payment-management
+- ci/pipeline-setup
+
+Shared module integration, external deployment and final
+pull request review remain pending.
+## Individual Effort Record
+
+Estimated total effort: 25 hours.
+
+Activities included requirements analysis, backend
+development, frontend implementation, automated testing,
+debugging, Docker configuration, CI verification and
+technical documentation.
+
+The recorded duration is an approximate estimate of
+individual project effort.
+## Generative AI Declaration
+
+ChatGPT was used for technical explanations, coding and
+configuration assistance, debugging, testing guidance,
+and drafting technical documentation and diagrams.
+
+The reported verification results are based on actual
+test executions and observed application behaviour.
+
+The use of generative AI will be disclosed in the official
+signed declaration required by the PUSL3120 assessment brief.

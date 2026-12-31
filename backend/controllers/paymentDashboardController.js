@@ -56,7 +56,7 @@ const loadPaymentView = async (req, res, receipt = false) => {
         }
 
         const bookings = await Booking.find(filter)
-            .select("vehicleId customerId totalAmount status")
+            .select("vehicleId customerId totalAmount status startDate endDate")
             .populate({
                 path: "vehicleId",
                 model: Vehicle,
@@ -79,7 +79,7 @@ const loadPaymentView = async (req, res, receipt = false) => {
             Rental.find({
                 bookingId: { $in: bookingIds }
             })
-                .select("bookingId status lateFee")
+                .select("bookingId status lateFee pickupDate expectedReturnDate actualReturnDate")
                 .lean(),
 
             Payment.find({
@@ -136,6 +136,13 @@ const loadPaymentView = async (req, res, receipt = false) => {
                     : String(booking.customerId),
 
                 status: booking.status,
+
+                startDate: booking.startDate ?? null,
+                endDate: booking.endDate ?? null,
+
+                     pickupDate: rental?.pickupDate ?? null,
+                    expectedReturnDate: rental?.expectedReturnDate ?? null,
+                    actualReturnDate: rental?.actualReturnDate ?? null,
 
                 rentalStatus: rental?.status || null,
 

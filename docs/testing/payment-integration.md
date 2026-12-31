@@ -1,4 +1,4 @@
-# Payment Management - Testing Evidence
+﻿# Payment Management - Testing Evidence
 
 ## Current Verification - 2026-12-28
 
@@ -188,3 +188,44 @@ The booking lock protects concurrent payment creation,
 editing and confirmation within one backend process.
 Multiple backend instances require database-level or
 shared concurrency control.
+## Day 08 Regression Verification - 2026-12-30
+
+Tested commit: ce9f468
+Branch: feature/payment-management
+
+| Verification | Result |
+|---|---|
+| Backend automated tests | 153/153 passed |
+| Backend test suites | 14/14 passed |
+| Frontend automated tests | 77/77 passed |
+| MongoDB integration checks | 16/16 passed |
+| Browser fixture checks observed | 15/15 passed |
+| Total recorded checks | 261/261 passed |
+| Frontend ESLint | Passed |
+| Frontend build | Passed |
+| Docker runtime | Passed |
+| MongoDB connectivity | Passed |
+| Temporary integration database cleanup | Passed |
+| Unauthorized API access | HTTP 401 |
+| Backend production dependency vulnerabilities | 0 reported |
+| Frontend dependency vulnerabilities | 0 reported |
+| Backend development dependency findings | 18 moderate |
+
+### Resolved Issues
+
+- Deprecated Mongoose update options replaced.
+- Standalone demo files removed from the payment branch.
+- Single-process payment concurrency protection verified.
+- Responsive payment interfaces and receipt printing verified using browser fixtures.
+
+### Remaining Verification
+
+- Shared JWT authentication and real login integration.
+- Shared frontend routing and dashboard integration.
+- Booking currency agreement and actual rental late fee integration.
+- Authenticated WebSocket notifications.
+- Multiple-instance concurrency protection.
+- Full integrated application testing.
+- Student usability testing and user acceptance testing.
+- Feedback-based improvements.
+- External production deployment and final reviewed pull request.

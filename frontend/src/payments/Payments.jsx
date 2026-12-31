@@ -1,3 +1,16 @@
+function formatRentalDate(value) {
+  if (!value) return "Not recorded";
+
+  const date = new Date(value);
+
+  if (!Number.isFinite(date.getTime())) {
+    return "Unavailable";
+  }
+
+  return date.toLocaleDateString("en-GB", {
+    timeZone: "Asia/Colombo"
+  });
+}
 import { validateDraft } from "./billing.js";
 import { useState, useRef, useEffect } from "react";
 import { balance, cents } from "./billing";
@@ -138,6 +151,25 @@ function ReceiptContent({
       <h3>{booking.vehicle} · {booking.customer}</h3>
 
       <Row label="Booking">{booking.id}</Row>
+      <Row label="Booking start">
+  {formatRentalDate(booking.startDate)}
+    </Row>
+
+    <Row label="Booking end">
+  {formatRentalDate(booking.endDate)}
+    </Row>
+
+    <Row label="Pickup date">
+  {formatRentalDate(booking.pickupDate)}
+    </Row>
+
+    <Row label="Expected return">
+  {formatRentalDate(booking.expectedReturnDate)}
+    </Row>
+
+     <Row label="Actual return">
+  {formatRentalDate(booking.actualReturnDate)}
+      </Row>
       <Row label="Rental">{money(totals.rental)}</Row>
       <Row label="Late fee">{money(totals.late)}</Row>
       <Row label="Total billed">{money(totals.billed)}</Row>
@@ -148,7 +180,7 @@ function ReceiptContent({
         <Row
           key={record.id}
           label={[
-            record.date,
+            formatRentalDate(record.date),
             record.reference,
             record.method,
             record.paymentType,
@@ -161,7 +193,10 @@ function ReceiptContent({
       ))}
 
       <Row label="Recorded payments">{money(totals.paid)}</Row>
-      <Row label="Balance due">{money(totals.outstanding)}</Row>
+      <div className="bill-row bill-total">
+  <span>Balance due</span>
+  <strong>{money(totals.outstanding)}</strong>
+</div>
 
       <button
         type="button"
@@ -639,7 +674,7 @@ export default function Payments({
   );
   if (openDialog) return content;
   return (
-    <div className="ar-pay">
+    <div className="ar-pay" data-role={role}>
       {content}
       {modal && (
         <PaymentDialog

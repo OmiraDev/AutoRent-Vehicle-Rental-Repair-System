@@ -49,6 +49,8 @@ beforeEach(() => {
                 _id: bookingId,
                 customerId,
                 totalAmount: 10000,
+                startDate: new Date("2027-01-10"),
+                endDate: new Date("2027-01-12"),
                 status: "Approved",
                 vehicleId: {
                     brand: "Toyota",
@@ -64,7 +66,10 @@ beforeEach(() => {
             {
                 bookingId,
                 status: "Completed",
-                lateFee: 500
+                lateFee: 500,
+                   pickupDate: new Date("2027-01-10"),
+                   expectedReturnDate: new Date("2027-01-12"),
+                   actualReturnDate: new Date("2027-01-13")
             }
         ])
     );
@@ -203,6 +208,9 @@ test("Ignore late fees for active rentals", async () => {
     expect(res.body.bookings[0].late).toBe(0);
     expect(res.body.bookings[0].rentalStatus)
         .toBe("Active");
+        expect(res.body.bookings[0].pickupDate).toBeNull();
+expect(res.body.bookings[0].expectedReturnDate).toBeNull();
+expect(res.body.bookings[0].actualReturnDate).toBeNull();
 });
 
 test("Handle database errors safely", async () => {
@@ -229,6 +237,13 @@ test("Admin can view receipt with correct totals", async () => {
     expect(res.status).toBe(200);
     expect(res.body.currency).toBe("LKR");
     expect(res.body.unit).toBe("cents");
+    expect(res.body.booking).toMatchObject({
+    startDate: "2027-01-10T00:00:00.000Z",
+    endDate: "2027-01-12T00:00:00.000Z",
+    pickupDate: "2027-01-10T00:00:00.000Z",
+    expectedReturnDate: "2027-01-12T00:00:00.000Z",
+    actualReturnDate: "2027-01-13T00:00:00.000Z"
+});
 
     expect(res.body.totals).toEqual({
         rental: 1000000,
