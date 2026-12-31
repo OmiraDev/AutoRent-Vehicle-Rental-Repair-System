@@ -1,32 +1,39 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { getAllMaintenance } from "../../services/maintenanceService";
 
 function MaintenanceSchedule() {
-  const [maintenanceRecords] = useState([
-    {
-      id: 1,
-      vehicleId: "VH001",
-      type: "Oil Change",
-      startDate: "2026-12-25",
-      endDate: "2026-12-25",
-      status: "Scheduled",
-    },
-    {
-      id: 2,
-      vehicleId: "VH002",
-      type: "Engine Repair",
-      startDate: "2026-12-23",
-      endDate: "2026-12-26",
-      status: "In Progress",
-    },
-    {
-      id: 3,
-      vehicleId: "VH003",
-      type: "Brake Inspection",
-      startDate: "2026-12-20",
-      endDate: "2026-12-21",
-      status: "Completed",
-    },
-  ]);
+  const [maintenanceRecords, setMaintenanceRecords] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [statusFilter, setStatusFilter] = useState("All");
+
+  useEffect(() => {
+    let isMounted = true;
+
+    const fetchMaintenance = async () => {
+      try {
+        const data = await getAllMaintenance();
+
+        if (isMounted) {
+          setMaintenanceRecords(Array.isArray(data) ? data : []);
+        }
+      } catch (err) {
+        if (isMounted) {
+          setError(err.message || "Failed to load maintenance records.");
+        }
+      } finally {
+        if (isMounted) {
+          setLoading(false);
+        }
+      }
+    };
+
+    fetchMaintenance();
+
+    return () => {
+      isMounted = false;
+    };
+  }, []);
 
   const getStatusStyle = (status) => {
     switch (status) {
@@ -48,10 +55,29 @@ function MaintenanceSchedule() {
           color: "#0f5132",
         };
 
+      case "Cancelled":
+        return {
+          backgroundColor: "#f8d7da",
+          color: "#842029",
+        };
+
       default:
         return {};
     }
   };
+
+  const formatDate = (date) => {
+    if (!date) return "—";
+
+    return new Date(date).toLocaleDateString();
+  };
+
+  const filteredRecords =
+    statusFilter === "All"
+      ? maintenanceRecords
+      : maintenanceRecords.filter(
+          (record) => record.status === statusFilter
+        );
 
   return (
     <div style={styles.container}>
@@ -65,46 +91,78 @@ function MaintenanceSchedule() {
       </div>
 
       <div style={styles.card}>
-        <h2 style={styles.sectionTitle}>Maintenance Records</h2>
+        <div style={styles.sectionHeader}>
+          <h2 style={styles.sectionTitle}>Maintenance Records</h2>
 
-        <div style={styles.tableWrapper}>
-          <table style={styles.table}>
-            <thead>
-              <tr>
-                <th style={styles.th}>Vehicle ID</th>
-                <th style={styles.th}>Maintenance Type</th>
-                <th style={styles.th}>Start Date</th>
-                <th style={styles.th}>End Date</th>
-                <th style={styles.th}>Status</th>
-              </tr>
-            </thead>
-
-            <tbody>
-              {maintenanceRecords.map((record) => (
-                <tr key={record.id}>
-                  <td style={styles.td}>{record.vehicleId}</td>
-                  <td style={styles.td}>{record.type}</td>
-                  <td style={styles.td}>{record.startDate}</td>
-                  <td style={styles.td}>{record.endDate}</td>
-                  <td style={styles.td}>
-                    <span
-                      style={{
-                        ...styles.status,
-                        ...getStatusStyle(record.status),
-                      }}
-                    >
-                      {record.status}
-                    </span>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <select
+            value={statusFilter}
+            onChange={(event) => setStatusFilter(event.target.value)}
+            style={styles.filter}
+          >
+            <option value="All">All Statuses</option>
+            <option value="Scheduled">Scheduled</option>
+            <option value="In Progress">In Progress</option>
+            <option value="Completed">Completed</option>
+            <option value="Cancelled">Cancelled</option>
+          </select>
         </div>
 
-        <p style={styles.note}>
-          Note: These are sample maintenance records for UI development.
-        </p>
+        {loading && (
+          <p style={styles.message}>Loading maintenance records...</p>
+        )}
+
+        {!loading && error && (
+          <p style={styles.error}>{error}</p>
+        )}
+
+        {!loading && !error && filteredRecords.length === 0 && (
+          <p style={styles.message}>
+            No maintenance records found.
+          </p>
+        )}
+
+        {!loading && !error && filteredRecords.length > 0 && (
+          <div style={styles.tableWrapper}>
+            <table style={styles.table}>
+              <thead>
+                <tr>
+                  <th style={styles.th}>Vehicle ID</th>
+                  <th style={styles.th}>Maintenance Type</th>
+                  <th style={styles.th}>Start Date</th>
+                  <th style={styles.th}>End Date</th>
+                  <th style={styles.th}>Status</th>
+                </tr>
+              </thead>
+
+              <tbody>
+                {filteredRecords.map((record) => (
+                  <tr key={record._id}>
+                    <td style={styles.td}>
+                      {typeof record.vehicleId === "object"
+                        ? record.vehicleId?._id || "—"
+                        : record.vehicleId || "—"}
+                    </td>
+
+                    <td style={styles.td}>{record.type}</td>
+                    <td style={styles.td}>{formatDate(record.startDate)}</td>
+                    <td style={styles.td}>{formatDate(record.endDate)}</td>
+
+                    <td style={styles.td}>
+                      <span
+                        style={{
+                          ...styles.status,
+                          ...getStatusStyle(record.status),
+                        }}
+                      >
+                        {record.status}
+                      </span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </div>
     </div>
   );
@@ -143,11 +201,26 @@ const styles = {
     boxShadow: "0 2px 8px rgba(0,0,0,0.06)",
   },
 
+  sectionHeader: {
+    display: "flex",
+    justifyContent: "space-between",
+    alignItems: "center",
+    gap: "15px",
+    marginBottom: "20px",
+  },
+
   sectionTitle: {
     fontSize: "20px",
     color: "#1e293b",
-    marginTop: 0,
-    marginBottom: "20px",
+    margin: 0,
+  },
+
+  filter: {
+    padding: "9px 12px",
+    border: "1px solid #cbd5e1",
+    borderRadius: "6px",
+    color: "#334155",
+    backgroundColor: "#ffffff",
   },
 
   tableWrapper: {
@@ -184,10 +257,17 @@ const styles = {
     display: "inline-block",
   },
 
-  note: {
-    marginTop: "18px",
-    color: "#94a3b8",
-    fontSize: "12px",
+  message: {
+    padding: "20px",
+    textAlign: "center",
+    color: "#64748b",
+  },
+
+  error: {
+    padding: "15px",
+    color: "#842029",
+    backgroundColor: "#f8d7da",
+    borderRadius: "6px",
   },
 };
 
