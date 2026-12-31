@@ -3,6 +3,11 @@ const mongoose = require("mongoose");
 const Booking = require("../models/Booking");
 const Rental = require("../models/Rental");
 const {
+    paymentAmountError,
+    paymentUpdateError,
+    paymentVoidReasonError
+} = require("../validators/paymentInputValidator");
+const {
     getBillInCents,
     calculateBalance,
     getTotalPaid,
@@ -118,10 +123,10 @@ const createPayment = async (req, res) => {
             });
         }
 
-        if (!Number.isSafeInteger(amount) || amount <= 0) {
-            return res.status(400).json({
-                message: "Invalid payment amount"
-            });
+        const amountError = paymentAmountError(amount);
+
+        if (amountError) {
+            return res.status(400).json({ message: amountError });
         }
 
         lockKey = acquireBookingLock(bookingId, res);
@@ -251,33 +256,11 @@ const updatePayment = async (req, res) => {
             });
         }
 
-        const allowedFields = [
-            "amount",
-            "method",
-            "paymentType",
-            "reference"
-        ];
-
         const changes = req.body || {};
-        const fields = Object.keys(changes);
+        const validationError = paymentUpdateError(changes);
 
-        if (
-            fields.length === 0 ||
-            fields.some(field => !allowedFields.includes(field))
-        ) {
-            return res.status(400).json({
-                message: "Invalid update fields"
-            });
-        }
-
-        if (
-            fields.includes("amount") &&
-            (!Number.isSafeInteger(changes.amount) ||
-                changes.amount <= 0)
-        ) {
-            return res.status(400).json({
-                message: "Invalid payment amount"
-            });
+        if (validationError) {
+            return res.status(400).json({ message: validationError });
         }
 
         const draft = await Payment.findOne({ _id: id, status: "Pending" });
@@ -397,14 +380,10 @@ const voidPayment = async (req, res) => {
             });
         }
 
-        if (
-            typeof voidReason !== "string" ||
-            voidReason.trim().length < 5 ||
-            voidReason.trim().length > 500
-        ) {
-            return res.status(400).json({
-                message: "Provide a valid void reason"
-            });
+        const validationError = paymentVoidReasonError(voidReason);
+
+        if (validationError) {
+            return res.status(400).json({ message: validationError });
         }
 
         const payment = await Payment.findOneAndUpdate(
