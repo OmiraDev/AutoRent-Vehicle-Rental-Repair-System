@@ -1,5 +1,6 @@
 services:
   mongodb:
+    restart: unless-stopped
     image: mongo:8.0
     environment:
       MONGO_INITDB_ROOT_USERNAME: ${MONGO_ROOT_USERNAME:?Required}
@@ -23,6 +24,7 @@ services:
       retries: 10
 
   backend:
+    restart: unless-stopped
     build:
       context: ./backend
       dockerfile: Dockerfile.prod
@@ -42,6 +44,7 @@ services:
         condition: service_healthy
 
   frontend:
+    restart: unless-stopped
     build:
       context: ./frontend
       dockerfile: Dockerfile.prod

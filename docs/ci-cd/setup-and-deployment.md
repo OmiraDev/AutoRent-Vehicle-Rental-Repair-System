@@ -1,4 +1,4 @@
-﻿# AutoRent - Setup and Deployment Guide
+# AutoRent - Setup and Deployment Guide
 
 ## Current Verification - 2026-12-28
 
@@ -290,3 +290,44 @@ docker compose --env-file .env.production -p autorent-prod -f docker-compose.pro
 - Automatic service recovery and graceful shutdown.
 - Deployment rollback verification.
 - Team approval for registry publishing and deployment.
+
+## Day 14 - Automatic Container Recovery Verification
+
+Verification date: 2026-12-31
+
+The production Compose configuration now applies
+the `unless-stopped` restart policy to the backend,
+frontend and MongoDB services.
+
+| Verification | Observed result |
+|---|---|
+| Production Docker image builds | Passed |
+| Production Compose startup | Passed |
+| Backend automatic restart | Passed (0 to 1) |
+| MongoDB automatic restart | Passed (0 to 1) |
+| Frontend automatic restart | Passed (0 to 1) |
+| Database connection after recovery | Passed |
+| Original test record preservation | Passed |
+| Frontend HTTP response | 200 |
+| Backend health HTTP response | 200 |
+| SPA fallback HTTP response | 200 |
+| Unauthorized payment API response | 401 |
+| Temporary resource cleanup | Passed |
+| Original database volume preservation | Passed |
+
+Testing was performed using an isolated local production
+configuration based on commit 9c2e0de.
+
+Controlled process termination verified automatic
+container recovery without manual container restart.
+
+The temporary database record remained available
+after backend and MongoDB recovery.
+
+### Limitations
+
+- Restart policies recover exited container processes.
+- Health checks alone do not trigger automatic restarts.
+- Automatic stale database lock recovery is not implemented.
+- External production deployment and automated CD
+  remain pending team integration and hosting approval.
