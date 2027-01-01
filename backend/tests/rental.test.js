@@ -15,12 +15,21 @@ jest.mock("../models/Vehicle", () => ({
     findById: jest.fn()
 }));
 
+jest.mock("../services/bookingLockService", () => ({
+    withVehicleBookingLock: jest.fn(
+        async (vehicleId, operation) => operation()
+    )
+}));
+
 const request = require("supertest");
 const app = require("../app");
 
 const Rental = require("../models/Rental");
 const Booking = require("../models/Booking");
 const Vehicle = require("../models/Vehicle");
+const {
+    withVehicleBookingLock
+} = require("../services/bookingLockService");
 
 describe("Rental API Tests", () => {
 
@@ -85,6 +94,10 @@ describe("Rental API Tests", () => {
         expect(response.body.data.status).toBe("Draft");
         expect(Booking.findById).toHaveBeenCalledWith("booking1");
         expect(Vehicle.findById).toHaveBeenCalledWith("vehicle1");
+        expect(withVehicleBookingLock).toHaveBeenCalledWith(
+    "vehicle1",
+    expect.any(Function)
+);
     });
 
     // Test 3: Return 404 when booking is not found
@@ -391,6 +404,10 @@ describe("Rental API Tests", () => {
         expect(mockRental.save).toHaveBeenCalled();
         expect(mockVehicle.status).toBe("Unavailable");
         expect(mockVehicle.save).toHaveBeenCalled();
+        expect(withVehicleBookingLock).toHaveBeenCalledWith(
+    "vehicle1",
+    expect.any(Function)
+);
     });
 
     // Test 17: Reject pickup when mileage is null
@@ -610,6 +627,10 @@ describe("Rental API Tests", () => {
         expect(mockVehicle.status).toBe("Available");
         expect(mockVehicle.mileage).toBe(1500);
         expect(mockVehicle.save).toHaveBeenCalled();
+        expect(withVehicleBookingLock).toHaveBeenCalledWith(
+    "vehicle1",
+    expect.any(Function)
+);
     });
     // Test: Return damaged vehicle and set maintenance status
     test("Should set vehicle to Maintenance when damage is reported", async () => {
@@ -946,4 +967,123 @@ describe("Rental API Tests", () => {
         );
         expect(mockVehicle.save).not.toHaveBeenCalled();
     });
+    // Test: Should reject rental creation if booking vehicle changes during lock
+test("Should return 409 if booking vehicle changes during lock", async () => {
+    Booking.findById
+        .mockResolvedValueOnce({
+            _id: "booking1",
+            status: "Approved",
+            vehicleId: "vehicle1",
+            startDate: new Date("2027-01-05"),
+            endDate: new Date("2027-01-10")
+        })
+        .mockResolvedValueOnce({
+            _id: "booking1",
+            status: "Approved",
+            vehicleId: "vehicle2",
+            startDate: new Date("2027-01-05"),
+            endDate: new Date("2027-01-10")
+        });
+
+    const response = await request(app)
+        .post("/api/rentals")
+        .send({
+            bookingId: "booking1",
+            pickupMileage: 1000
+        });
+
+    expect(response.statusCode).toBe(409);
+    expect(response.body.success).toBe(false);
+    expect(Rental.create).not.toHaveBeenCalled();
+});
+// Test: Should return 503 when vehicle lock is busy
+test("Should return 503 when vehicle lock is busy", async () => {
+    Booking.findById.mockResolvedValueOnce({
+        _id: "booking1",
+        status: "Approved",
+        vehicleId: "vehicle1",
+        startDate: new Date("2027-01-05"),
+        endDate: new Date("2027-01-10")
+    });
+
+    withVehicleBookingLock.mockRejectedValueOnce({
+        code: "BOOKING_LOCK_BUSY"
+    });
+
+    const response = await request(app)
+        .post("/api/rentals")
+        .send({
+            bookingId: "booking1",
+            pickupMileage: 1000
+        });
+
+    expect(response.statusCode).toBe(503);
+    expect(response.body.success).toBe(false);
+    expect(Rental.create).not.toHaveBeenCalled();
+});
+// Test: Should return 503 when vehicle lock is busy during return
+test("Should return 503 when vehicle lock is busy during return", async () => {
+    Rental.findById.mockResolvedValue({
+        _id: "rental1",
+        bookingId: "booking1",
+        status: "Active",
+        pickupMileage: 1000
+    });
+
+    Booking.findById.mockResolvedValue({
+        _id: "booking1",
+        vehicleId: "vehicle1"
+    });
+
+    withVehicleBookingLock.mockRejectedValueOnce({
+        code: "BOOKING_LOCK_BUSY"
+    });
+
+    const response = await request(app)
+        .patch("/api/rentals/rental1/return")
+        .send({
+            returnMileage: 1500,
+            damageDetails: ""
+        });
+
+    expect(response.statusCode).toBe(503);
+    expect(response.body.success).toBe(false);
+    expect(response.body.message).toBe(
+        "Vehicle booking operation is busy. Please try again."
+    );
+
+    expect(Vehicle.findById).not.toHaveBeenCalled();
+});
+// Test: Should return 503 when vehicle lock is busy during pickup
+test("Should return 503 when vehicle lock is busy during pickup", async () => {
+    Rental.findById.mockResolvedValue({
+        _id: "rental1",
+        bookingId: "booking1",
+        status: "Draft",
+        pickupMileage: 1000
+    });
+
+    Booking.findById.mockResolvedValue({
+        _id: "booking1",
+        vehicleId: "vehicle1"
+    });
+
+    withVehicleBookingLock.mockRejectedValueOnce({
+        code: "BOOKING_LOCK_BUSY"
+    });
+
+    const response = await request(app)
+        .patch("/api/rentals/rental1/pickup")
+        .send({
+            pickupMileage: 1200
+        });
+
+    expect(response.statusCode).toBe(503);
+    expect(response.body.success).toBe(false);
+    expect(response.body.message).toBe(
+        "Vehicle booking operation is busy. Please try again."
+    );
+
+    expect(Vehicle.findById).not.toHaveBeenCalled();
+});
 });
