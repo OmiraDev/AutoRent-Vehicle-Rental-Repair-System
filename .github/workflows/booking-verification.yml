@@ -1,4 +1,4 @@
-﻿name: Booking Verification
+name: Booking Verification
 
 on:
   push:
@@ -33,6 +33,13 @@ jobs:
 
       - name: Prepare verification evidence
         run: mkdir -p "$RUNNER_TEMP/booking-evidence"
+
+      - name: Run frontend booking tests
+        working-directory: frontend
+        run: |
+          set -euo pipefail
+          node --test tests/bookingService.test.mjs \
+            2>&1 | tee "$RUNNER_TEMP/booking-evidence/frontend-booking-tests.txt"
 
       - name: Install backend dependencies
         working-directory: backend
