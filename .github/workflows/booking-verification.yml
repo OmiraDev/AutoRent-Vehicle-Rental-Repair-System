@@ -1,0 +1,108 @@
+﻿name: Booking Verification
+
+on:
+  push:
+    branches:
+      - main
+      - develop
+      - feature/booking-management
+  pull_request:
+    branches:
+      - main
+      - develop
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  booking-verification:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Configure Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+
+      - name: Prepare verification evidence
+        run: mkdir -p "$RUNNER_TEMP/booking-evidence"
+
+      - name: Install backend dependencies
+        working-directory: backend
+        run: npm ci
+
+      - name: Run booking tests and coverage
+        working-directory: backend
+        run: |
+          set -euo pipefail
+          npm test -- --testPathPatterns=booking --coverage \
+            --collectCoverageFrom="controllers/booking*.js" \
+            --collectCoverageFrom="services/booking*.js" \
+            --collectCoverageFrom="models/Booking.js" \
+            --collectCoverageFrom="routes/bookingRoutes.js" \
+            --collectCoverageFrom="validators/bookingValidator.js" \
+            --coverageReporters=text \
+            --coverageReporters=json-summary \
+            --coverageReporters=html \
+            --coverageDirectory=coverage/bookings \
+            2>&1 | tee "$RUNNER_TEMP/booking-evidence/booking-tests.txt"
+
+      - name: Start MongoDB and backend
+        run: docker compose up -d --build --wait backend
+
+      - name: Verify backend health
+        run: |
+          curl --fail --retry 15 --retry-all-errors \
+            --max-time 10 http://localhost:5000/api/health
+
+      - name: MongoDB persistence integration
+        run: |
+          set -euo pipefail
+          docker compose exec -T backend node scripts/booking-integration.js \
+            2>&1 | tee "$RUNNER_TEMP/booking-evidence/persistence.txt"
+
+      - name: Booking API integration
+        run: |
+          set -euo pipefail
+          docker compose exec -T backend node scripts/booking-api-integration.js \
+            2>&1 | tee "$RUNNER_TEMP/booking-evidence/api.txt"
+
+      - name: Single-process concurrency verification
+        run: |
+          set -euo pipefail
+          docker compose exec -T backend node scripts/booking-concurrency-integration.js \
+            2>&1 | tee "$RUNNER_TEMP/booking-evidence/concurrency.txt"
+
+      - name: Multi-process concurrency verification
+        run: |
+          set -euo pipefail
+          docker compose exec -T backend node scripts/booking-multi-process-integration.js \
+            2>&1 | tee "$RUNNER_TEMP/booking-evidence/multi-process.txt"
+
+      - name: Collect diagnostic logs
+        if: failure()
+        run: |
+          docker compose logs --tail=80 \
+            > "$RUNNER_TEMP/booking-evidence/docker-logs.txt"
+
+      - name: Stop Docker containers
+        if: always()
+        run: docker compose down
+
+      - name: Upload booking verification evidence
+        if: always()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: booking-verification-evidence
+          path: |
+            ${{ runner.temp }}/booking-evidence/
+            backend/coverage/bookings/
+          retention-days: 30
+          if-no-files-found: warn
