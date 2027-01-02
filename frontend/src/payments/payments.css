@@ -1902,3 +1902,22 @@
     display: none !important;
   }
 }
+.ar-pay[data-role="Admin"] {
+  --accent: #6044c5;
+  --accent-dark: #4b34a4;
+}
+
+.ar-pay[data-role="Staff"] {
+  --accent: #006859;
+  --accent-dark: #075448;
+}
+
+.ar-pay[data-role="Customer"] {
+  --accent: #105ab6;
+  --accent-dark: #144385;
+}
+
+.ar-pay dialog.printBill {
+  --accent: #147c80;
+  --accent-dark: #0d666b;
+}

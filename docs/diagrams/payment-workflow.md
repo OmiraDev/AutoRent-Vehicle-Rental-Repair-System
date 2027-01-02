@@ -1,4 +1,4 @@
-# Payment Management Workflow
+﻿# Payment Management Workflow
 
 Owner: Member 05
 Module: Payments and Billing
@@ -18,8 +18,9 @@ sequenceDiagram
     Staff->>UI: Enter payment details
     UI->>UI: Validate input and convert LKR to cents
     UI->>API: POST /api/payments
-    API->>API: Verify user role
-    API->>DB: Retrieve booking and completed rental
+    API->>API: Verify user role and validate input
+    API->>API: Acquire booking lock
+    API->>DB: Retrieve booking and completed rental if available
     DB-->>API: Booking and rental details
     API->>DB: Retrieve recorded and pending payments
     API->>API: Validate eligibility and available balance
@@ -34,9 +35,14 @@ sequenceDiagram
         UI->>API: Reload payment dashboard
     end
 
+    Note over API: Release acquired booking lock in finally
+
     Staff->>UI: Confirm pending payment
     UI->>API: PATCH /api/payments/id/confirm
-    API->>API: Check role and acquire booking lock
+    API->>API: Check role and payment ID
+    API->>DB: Retrieve payment
+    API->>API: Verify Pending status
+    API->>API: Acquire booking lock
     API->>DB: Retrieve current billing information
     API->>API: Revalidate eligibility and balance
 
@@ -44,12 +50,20 @@ sequenceDiagram
         API-->>UI: Return error
         UI-->>Staff: Display error message
     else Confirmation accepted
-        API->>DB: Set Recorded status and paymentDate
-        DB-->>API: Updated payment
-        API-->>UI: HTTP 200 and remaining balance
-        UI->>API: Reload payment dashboard
-        UI-->>Staff: Display updated payment records
+        API->>DB: Conditionally update Pending payment
+        Note over API,DB: Check amount, type and updatedAt
+        alt Payment changed or already processed
+            DB-->>API: No matching payment
+            API-->>UI: HTTP 409 Conflict
+            UI-->>Staff: Display conflict message
+        else Update successful
+            DB-->>API: Recorded payment with paymentDate
+            API-->>UI: HTTP 200 and remaining balance
+            UI->>API: Reload payment dashboard
+            UI-->>Staff: Display updated payment records
+        end
     end
+    Note over API: Release acquired booking lock in finally
 ~~~
 
 ## Payment State Diagram
@@ -83,6 +97,7 @@ sequenceDiagram
     User->>UI: Open bill or receipt
     UI->>API: GET /api/payments/receipt/bookingId
     API->>API: Validate identity and role
+    API->>API: Restrict customer access to own bookings
     API->>DB: Retrieve authorized booking
     API->>DB: Retrieve rental and payment history
 

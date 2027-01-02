@@ -2,7 +2,8 @@
 
 const {
     createBooking,
-    updateBookingDates
+    updateBookingDates,
+    getBookingAvailability
 } = require("../controllers/bookingController");
 
 const {
@@ -35,6 +36,7 @@ function createBookingRouter(protect) {
 
     // Read
     router.get("/", getBookings);
+    router.get("/availability", getBookingAvailability);
     router.get("/:id", getBookingById);
 
     // Update

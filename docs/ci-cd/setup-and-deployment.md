@@ -161,7 +161,6 @@ Production deployment has not yet been completed.
 - Booking and rental currency agreement.
 - Actual completed rental workflow.
 - Authenticated browser verification.
-- Standalone payment preview removal.
 
 No separate authentication system or additional demo
 application is required.

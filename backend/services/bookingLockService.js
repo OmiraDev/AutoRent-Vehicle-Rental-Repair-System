@@ -1,7 +1,10 @@
-﻿const vehicleLocks = new Map();
+﻿const {
+    withDatabaseBookingLock
+} = require("./bookingDatabaseLockService");
+const vehicleLocks = new Map();
 
 async function withVehicleBookingLock(vehicleId, operation) {
-    const key = String(vehicleId);
+    const key = String(vehicleId).toLowerCase();
 
     const previous =
         vehicleLocks.get(key) ?? Promise.resolve();
@@ -17,7 +20,7 @@ async function withVehicleBookingLock(vehicleId, operation) {
     await previous;
 
     try {
-        return await operation();
+        return await withDatabaseBookingLock(key, operation);
     } finally {
         release();
 
