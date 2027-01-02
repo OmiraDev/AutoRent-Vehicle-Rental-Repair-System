@@ -330,3 +330,24 @@ after backend and MongoDB recovery.
 - Automatic stale database lock recovery is not implemented.
 - External production deployment and automated CD
   remain pending team integration and hosting approval.
+
+## Production Runtime Verification - 2027-01-02
+
+| Verification | Result |
+|---|---|
+| Production Compose configuration | PASS |
+| Backend and frontend image builds | PASS |
+| MongoDB and backend health | PASS |
+| Frontend HTTP status | 200 |
+| Backend health API | PASS |
+| Unauthorized payment API | 401 |
+| Backend non-root execution | UID 1000 |
+| Automatic backend recovery | PASS - restart count 0 to 1 |
+| Temporary resource cleanup | PASS |
+| GitHub Actions static validation | PASS - actionlint exit code 0 |
+
+A separate production-runtime CI job was added to automate
+production startup, security checks, recovery and cleanup.
+
+Remote CI execution and external deployment remain pending.
+Testing used isolated temporary resources.
